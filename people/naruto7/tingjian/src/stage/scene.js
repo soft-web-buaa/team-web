@@ -34,7 +34,7 @@ const DISCS = {
     pitch: '#BCC2A6', track: '#CDB1A0', road: { color: '#F1ECE1' },
     scene: { tile: '#D3CCBC', road: '#F1ECE1', green: '#C6C5AF', crown: [['#C9CEBD', 0.4], ['#B8BFAC', 0.32], ['#D9D6C6', 0.28]] } },
   // 藏青漆面：地块刷成标签那种藏青，路是黄铜，楼是奶白——和外圈的金刻度、藏青标签同一套颜色
-  lacquer: { base: '#12151C', side: '#2B3349', wall: '#EAE2D0', roof: '#F2ECDF', stone: '#E2D8C4', trunk: '#3A3530', water: '#0C1322',
+  lacquer: { base: '#12151C', side: '#2B3349', wall: '#EAE2D0', roof: '#D6CEBE', stone: '#E2D8C4', trunk: '#3A3530', water: '#0C1322',
     pitch: '#3D5C4C', track: '#6E3E35', line: '#C9A85E', road: { color: '#B99A55', metalness: 0.85, roughness: 0.34 },
     scene: { tile: '#222B42', road: '#B99A55', green: '#2E4842', crown: [['#5E7B63', 0.36], ['#4B6858', 0.34], ['#71896A', 0.3]] } },
 };
@@ -316,6 +316,19 @@ function windowize(mat, { detail = false } = {}) {
             diffuseColor.rgb = mix(diffuseColor.rgb, glass, ink * 0.66 * (1.0 - uNight * 0.55));
             roughnessFactor = mix(roughnessFactor, 0.34, ink * 0.7);
             metalnessFactor = mix(metalnessFactor, 0.1, ink * 0.5);
+            {
+              // 凹窗（构件库 KIT.win，2026-11-29）：窗洞缩进墙 KIT.win.depth，太阳从高处来，窗顶一截和一侧窗套落在影里，窗台那一道受光
+              float d = side * fade * ${KIT.win.k.toFixed(2)};
+              #ifdef KS_DETAIL
+              d *= 1.0 - uDetail;                                        // 地点楼拉近时换成下面那套更细的
+              #endif
+              float u = (f.x - wb.x) / (wb.y - wb.x), v = (f.y - wb.z) / (wb.w - wb.z);
+              float lintel = win * smoothstep(${(1 - KIT.win.lintel).toFixed(2)}, 1.0, v);
+              float jamb = win * (1.0 - smoothstep(0.0, ${KIT.win.jamb.toFixed(2)}, u));
+              float sill = box1(f.x, wb.x - 0.03, wb.y + 0.03, aa) * box1(f.y, wb.z - 0.06, wb.z, ab) * step(0.25, cy) * step(style, 3.5);
+              diffuseColor.rgb *= 1.0 - d * (0.62 * lintel + 0.34 * jamb + 0.18 * win);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.94, 0.9), d * sill * 0.55);
+            }
             diffuseColor.rgb *= 1.0 - line * side * fade * 0.16 - (1.0 - fade) * 0.06 * side;
             // 亮窗（2026-11-27 夜景写实）：原来每扇都是同一种橙、均匀撒开，像点阵。真的楼夜里是——
             //  · 一层一层地亮：同一层的几间常常一起开着（自习、同一个课题组），按「层 + 四间一段」再掷一次骰子，亮的聚成一串；
@@ -1142,6 +1155,16 @@ function hipRoof(o, y0) {
   return g;
 }
 const NONE_FAC = (seed) => [1, 1, STYLE.none, seed];
+// 构件库（2026-11-29）：全校的楼共用这一套构件和尺寸（米，竖向已乘过 EX 的就写明）。地点楼在这之上另加入口、雨篷、台阶
+export const KIT = {
+  win: { depth: 0.3, lintel: 0.28, jamb: 0.16, k: 0.85 },      // 凹窗：进深 0.3；窗顶 28% 高、靠左 16% 宽落在影里（着色器里画，不建几何）
+  plinth: { out: 0.18, h: 2.2 },                              // 勒脚：外凸 0.18，高至多 2.2 或一层的 0.6
+  parapet: { h: 1.1, t: 0.5 },                                // 女儿墙：高 1.1（再乘 EX/1.6），厚 0.5
+  coping: { out: 0.12, in: 0.65, h: 0.22 },                   // 压顶：外挑 0.12，压进屋面 0.65，厚 0.22；漆面盘上是黄铜色
+  tank: { w: 3.4, h: 2.8 }, ac: { w: 2.2, h: 1.3, d: 1.4 },   // 屋顶设备：水箱一只、外机二到四台
+  stair: { w: 5.5, l: 7.5, h: 3.2 },                          // 楼梯间：屋面上一间小房（再乘 EX/1.6），压顶同色
+};
+const hrand = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 /** 一栋楼的全部卡片。返回几何的数组（同一区块里合并成一个网格）。 */
 // 屋面的颜色：真实的屋顶不会家家一张奶油纸。平屋顶多是浅灰的防水层，也有深灰的、旧的、偏暖的；坡屋顶（五十年代那批）是灰瓦。
 // 按楼名取哈希，同一栋楼永远是同一种；比例大致是 浅灰 40 / 灰 28 / 深灰 14 / 原来的奶油 12 / 偏暖 6
@@ -1188,7 +1211,9 @@ function cardBuilding(b, zi, { detail = false } = {}) {
   } else if (!thin && !holes.length) {
     // 女儿墙：沿屋面一圈 1.1 米高、0.5 米厚的纸条
     const inner = offsetRing(pts, -0.5);
-    if (Math.abs(ringArea(inner)) > 20) out.push(dress(slab(pts, H, H + 1.1 * (EX / 1.6), { holes: [inner.slice().reverse()] }), wall.clone().multiplyScalar(0.96), wall, NONE_FAC(seed)));
+    const pTop = H + KIT.parapet.h * (EX / 1.6);
+    if (Math.abs(ringArea(inner)) > 20) out.push(dress(slab(pts, H, pTop, { holes: [inner.slice().reverse()] }), wall.clone().multiplyScalar(0.96), wall, NONE_FAC(seed)));
+    if (!detail) out.push(...kitParts(b, pts, H, pTop, wall, fc, seed, key));
     // 屋顶小房（楼梯间 / 机房）：五层以上、够长够宽的楼才有
     if (fc.L >= 5 && b.o[3] > 300 && b.o[4] > 110) {
       const q = obb(b.o), w = Math.min(7, q.W * 0.34), l = Math.min(14, q.L * 0.14), h = 3.0 * EX * 0.8;
@@ -1202,8 +1227,28 @@ function cardBuilding(b, zi, { detail = false } = {}) {
   return out;
 }
 
+/** 构件库里普通楼那几样：勒脚、压顶、屋顶设备。位置按楼名掷骰子，同一栋每次一样。 */
+function kitParts(b, pts, H, pTop, wall, fc, seed, key) {
+  const out = [], F = NONE_FAC(seed), K = KIT;
+  out.push(dress(slab(offsetRing(pts, K.plinth.out), 0, Math.min(fc.floor * 0.6, K.plinth.h)), wall.clone().lerp(STONE, 0.45), wall.clone().lerp(STONE, 0.35), F));
+  const inn = offsetRing(pts, -K.coping.in);
+  const cop = DISC_PAL && DISC_PAL.line ? new THREE.Color(DISC_PAL.line).multiplyScalar(0.92) : CANOPY;
+  if (Math.abs(ringArea(inn)) > 20) out.push(dress(slab(offsetRing(pts, K.coping.out), pTop, pTop + K.coping.h, { holes: [inn.slice().reverse()] }), cop, cop, F));
+  const q = obb(b.o);
+  if (q.L < 14 || q.W < 9) return out;
+  const ax = [Math.sin(q.rotY), Math.cos(q.rotY)], px = [Math.cos(q.rotY), -Math.sin(q.rotY)];
+  const put = (w, h, d, u, v, c = KIT_D, top = c.clone().multiplyScalar(1.12)) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(q.rotY); g.translate(q.x + ax[0] * u * q.L + px[0] * v * q.W, H + h / 2, q.z + ax[1] * u * q.L + px[1] * v * q.W); out.push(dress(g, c, top, F)); };
+  const r = (i) => hrand(key + '设' + i);
+  // 楼梯间：已经有屋顶小房（cardBuilding 里五层以上的大楼）的不再加
+  if (!(fc.L >= 5 && b.o[3] > 300 && b.o[4] > 110) && q.L > 20 && q.W > 11) put(Math.min(K.stair.w, q.W * 0.4), K.stair.h * (EX / 1.6), Math.min(K.stair.l, q.L * 0.25), (r(20) - 0.5) * 0.6, 0, wall.clone().multiplyScalar(0.97), cop);
+  put(K.tank.w, K.tank.h * (EX / 1.6), K.tank.w, (r(0) - 0.5) * 0.5, (r(1) - 0.5) * 0.4);
+  const n = 2 + Math.floor(r(2) * 3);
+  for (let i = 0; i < n; i++) put(K.ac.w, K.ac.h, K.ac.d, (r(3 + i) - 0.5) * 0.7, (r(9 + i) > 0.5 ? 1 : -1) * 0.3);
+  return out;
+}
+
 /** 地点楼的细节（拉近才看得见）：勒脚、入口（门洞 + 雨篷）、屋顶设备、女儿墙压顶。入口放在最朝南的那条长边上（北方的楼多朝南；是示意，不是测绘）。 */
-const STONE = new THREE.Color('#8E8A82'), DOOR = new THREE.Color('#2B3242'), CANOPY = new THREE.Color('#EDEBE4'), KIT = new THREE.Color('#B9BDC1');
+const STONE = new THREE.Color('#8E8A82'), DOOR = new THREE.Color('#2B3242'), CANOPY = new THREE.Color('#EDEBE4'), KIT_C = new THREE.Color('#B9BDC1'), KIT_D = new THREE.Color('#6F716F');
 function detailParts(b, pts, H, wall, roof, fc, seed, thin) {
   const out = [], F = NONE_FAC(seed);
   const base = Math.min(fc.floor * 0.75, 3.2);
@@ -1239,7 +1284,7 @@ function detailParts(b, pts, H, wall, roof, fc, seed, thin) {
       const g = new THREE.BoxGeometry(w, hh, d);
       g.rotateY(q.rotY);
       g.translate(q.x + ax[0] * u * q.L + px[0] * v * q.W, H + hh / 2, q.z + ax[1] * u * q.L + px[1] * v * q.W);
-      out.push(dress(g, KIT, KIT.clone().multiplyScalar(1.08), F));
+      out.push(dress(g, KIT_C, KIT_C.clone().multiplyScalar(1.08), F));
     });
   }
   return out;
@@ -1533,11 +1578,13 @@ function buildCampus() {
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const glow = (mat, k) => { nightMats.push({ mat, k }); return mat; };
   // 地标的材质（体育馆与游泳馆在同一个区块，选别的区块时跟着压暗）
+  const BRONZE = DISC_PAL === DISCS.lacquer;
   const lm = {
-    shell: std({ color: '#C8CDD2', metalness: 0.88, roughness: 0.28, side: THREE.DoubleSide }),
-    roof: std({ color: '#9AA2AA', metalness: 0.6, roughness: 0.5, side: THREE.DoubleSide }),
-    soffit: std({ color: '#8E979F', metalness: 0.7, roughness: 0.4, side: THREE.DoubleSide }),
-    fin: std({ color: '#7D8790', metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide }),
+    // 漆面盘上是深青铜：全场只有它是硬反射的大空间，金属对奶白，两种声学性格（组长 2026-11-29）
+    shell: std({ color: BRONZE ? '#8A6C4C' : '#C8CDD2', metalness: 0.88, roughness: BRONZE ? 0.34 : 0.28, side: THREE.DoubleSide }),
+    roof: std({ color: BRONZE ? '#5A4A3B' : '#9AA2AA', metalness: 0.6, roughness: 0.5, side: THREE.DoubleSide }),
+    soffit: std({ color: BRONZE ? '#463B31' : '#8E979F', metalness: 0.7, roughness: 0.4, side: THREE.DoubleSide }),
+    fin: std({ color: BRONZE ? '#6E5842' : '#7D8790', metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide }),
     glass: glow(std({ color: '#2F4A5E', metalness: 0.4, roughness: 0.12, emissive: '#FFD39A', emissiveIntensity: 0 }), 1.5),
     sky: glow(std({ color: '#B9D2DC', metalness: 0.55, roughness: 0.1, emissive: '#FFE2B8', emissiveIntensity: 0, side: THREE.DoubleSide }), 1.1),
     notch: glow(std({ color: '#1F2B3D', metalness: 0.5, roughness: 0.2, emissive: '#FFCB8A', emissiveIntensity: 0, side: THREE.DoubleSide }), 0.5),
