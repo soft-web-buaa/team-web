@@ -18,6 +18,7 @@ import { createField, FIELD } from './soundfield.js';
 import { createDome } from './dome.js';
 import { buildInlay } from './inlay.js';
 import { buildChanger } from './changer.js';
+import { buildLathe } from './lathe.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
@@ -163,6 +164,7 @@ function syncSplat() {
 
 /** 换板块。mode：home / place / community / time / mine。place 模式要给 pid。 */
 export function setMode(mode, { pid = null } = {}) {
+  cutCam = false;
   if (!built) { S.mode = mode; S.place = pid; return; }
   const prev = S.mode, prevPlace = S.place;
   if (prev === mode && prevPlace === pid) return;
@@ -458,8 +460,11 @@ export const ended = () => !!(current && current.ended);
 export function cutBegin(fs, label) {
   endSwap();
   setMotor(false, true);
-  cut = { cutter: new GrooveCutter(fs), n: 0, fs };
+  cut = { cutter: new GrooveCutter(fs), n: 0, fs, level: 0, wob: 0 };
   if (!built) return;
+  // 现场刻盘（lathe.js）：唱头换成刻头，刀尖下卷出切屑；镜头凑到刀尖旁边跟着（地点页里不动镜头，那里看的是楼）
+  G.lathe.begin();
+  if (S.mode !== 'place' && !reduced) { cutCam = true; play([{ to: () => latheView(), dur: 1500, ease: 'inOut', live: true }]); }
   G.waveTex.image.data.fill(128); G.waveTex.needsUpdate = true;
   G.grooveTex.image.data.fill(0); G.grooveTex.needsUpdate = true;
   inscribe(label);
@@ -475,6 +480,10 @@ export function cutFeed(x) {
     G.waveTex.needsUpdate = true;
   }
   cut.n += x.length;
+  let pk = 0;
+  for (let i = 0; i < x.length; i += 4) pk = Math.max(pk, Math.abs(x[i]));
+  cut.level = Math.max(Math.min(1, pk * 3), cut.level * 0.6);
+  cut.wob = Math.max(-1, Math.min(1, x[x.length - 1] * 6));
   cut.cutter.push(x, (i, col) => {
     if (!built) return;
     for (let k = 0; k < BANDS; k++) G.grooveTex.image.data[k * TEX_W + i] = col[k];
@@ -482,7 +491,33 @@ export function cutFeed(x) {
   });
   if (built) G.platterMat.uniforms.uCut.value = cut.n / cut.fs;
 }
-export function cutEnd() { if (!cut) return null; const out = cut.cutter.finish(); cut = null; return out; }
+export function cutEnd() {
+  if (!cut) return null;
+  const out = cut.cutter.finish();
+  cut = null;
+  if (built) G.lathe.end();
+  // 刻完：先停一下看切屑散开，再退回原来的机位
+  if (cutCam) { cutCam = false; play([{ to: () => latheView(), dur: 900, ease: 'out', live: true }, { to: POSES[S.mode] || POSES.home, dur: 2600, ease: 'smoother', look: 'late' }]); }
+  return out;
+}
+let cutCam = false;
+/** 走查用：不开麦克风，喂一段合成的声音（几阵说话样的起伏）刻 sec 秒。 */
+function cutTest(sec) {
+  const fs = 48000, n = 960;
+  let t = 0;
+  cutBegin(fs, '走查　试刻');
+  const id = setInterval(() => {
+    const x = new Float32Array(n);
+    for (let i = 0; i < n; i++, t++) { const s = t / fs, env = Math.max(0, Math.sin(s * 2.7)) ** 2 * (0.5 + 0.5 * Math.sin(s * 11)); x[i] = env * 0.25 * (Math.sin(2 * Math.PI * 180 * s) + 0.5 * Math.sin(2 * Math.PI * 410 * s)); }
+    cutFeed(x);
+    if (t >= sec * fs) { clearInterval(id); cutEnd(); }
+  }, 20);
+}
+/** 刻头旁边的机位：站在盘外、略偏到切屑甩出去的那一侧，低一点往里看；看的那一点在刀尖后上方（切屑卷起来的地方） */
+function latheView() {
+  const c = G.contact.position, psi = Math.atan2(c.x, -c.z), dx = Math.cos(psi), dz = Math.sin(psi);
+  return { t: V(c.x - dx * 14, 16, c.z - dz * 14), d: 210, polar: 1.0, az: Math.atan2(c.x, c.z) - 0.55 };
+}
 export const cutting = () => !!cut;
 
 // —— 那一晚：一个人一个晚上在校园里走过、录下的几处。地上一条虚线连起来（只画已经走过的那一段），
@@ -1273,6 +1308,17 @@ function frame(now) {
   stepDial(now, dt, u.uAngle.value);
   stepEchoMarks();
   stepWalk(now);
+  // 刻头（lathe.js）：刀尖 = 唱针落点；盘顺时针转，刀尖处的运动方向是 (cos ψ, 0, sin ψ)
+  if (G.lathe.active) {
+    const c = G.contact.position, psi = Math.atan2(c.x, -c.z);
+    G.lathe.step(dt, { tip: cut ? c : null, dir: V(Math.cos(psi), 0, Math.sin(psi)), level: cut ? cut.level : 0, wob: cut ? cut.wob * cut.level : 0, night: G.U.uNight.value });
+    if (cut) cut.level *= Math.exp(-dt / 0.25);
+  }
+  // 刻的时候镜头跟着刀尖往里走（飞过去以后；用户一拖就不跟了）
+  if (cutCam && cut && !shot) {
+    const want = latheView().t, d = want.sub(controls.target).multiplyScalar(1 - Math.exp(-dt / 0.35));
+    controls.target.add(d); G.camera.position.add(d);
+  }
   if (G.powerLed) G.powerLed.material.emissiveIntensity += ((motorOn || cut ? 2.4 : 0.15) - G.powerLed.material.emissiveIntensity) * 0.2;
   const lvl = live && current ? Math.min(1, current.env[Math.floor(play * 50)] * 5 || 0) : 0;
   G.contact.material.opacity = armLift < 1.5 && (live || cut) ? 0.35 + 0.65 * (cut ? 0.5 : lvl) : 0;
@@ -1434,6 +1480,7 @@ export async function init(canvasNode, labelsNode, campus) {
   G.setPlate(plateText(plateH));
   G.field = createField(G.renderer, campus, { n: lite ? 256 : 512 });
   G.inlay = buildInlay({ scene: G.scene, campus, LABEL_R });
+  G.lathe = buildLathe({ scene: G.scene, scope: COL.scope });
   G.changer = buildChanger({ scene: G.scene, RP, LABEL_R, PLINTH: G.PLINTH, STUDIO: G.STUDIO, scope: COL.scope, plateText,
     hourColor: (h) => { const t = tokensAt(h + 0.5), c = new THREE.Color().setRGB(t.bg0[0] / 255, t.bg0[1] / 255, t.bg0[2] / 255, THREE.SRGBColorSpace).lerp(new THREE.Color().setRGB(t.light.col[0] / 255, t.light.col[1] / 255, t.light.col[2] / 255, THREE.SRGBColorSpace), 0.3); return c.multiplyScalar(0.95 / Math.max(c.r, c.g, c.b, 1e-3)); } });
   G.dome = createDome(G.renderer, G.scene, G.field, { y0: TILE_TOP, night: G.U.uNight, studio: G.STUDIO });
@@ -1468,6 +1515,7 @@ export async function init(canvasNode, labelsNode, campus) {
   if (S.routes) G.fx.setRoutes(S.routes);
   buildHeroLights();
   controls = new OrbitControls(G.camera, canvas);
+  controls.addEventListener('start', () => { cutCam = false; });   // 用户自己转镜头：不再跟刻刀
   G.camera.far = 20000; G.camera.updateProjectionMatrix();
   Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.08, minPolarAngle: 0.32, maxPolarAngle: 1.18, minDistance: 18, maxDistance: 14000, rotateSpeed: 0.6, zoomSpeed: 0.7 });
   buildTags();
@@ -1500,7 +1548,7 @@ export async function init(canvasNode, labelsNode, campus) {
     get splat() { return splatState(); },
     field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), routes: () => S.routes || null, inlay: () => ({ n: G.inlay.count, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
     // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
-    get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get swapT() { return sw ? performance.now() - sw.t0 : null; }, pickDial: (h) => cb.dial && cb.dial(h), get split() { return !!(G.renderPass && G.renderPass.split); }, get plate() { return plateH; },
+    get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get swapT() { return sw ? performance.now() - sw.t0 : null; }, pickDial: (h) => cb.dial && cb.dial(h), cutTest: (sec = 6) => cutTest(sec), get lathe() { return G.lathe.count; }, get tip() { const c = G.contact.position; return [Math.round(c.x), Math.round(c.z)]; }, get split() { return !!(G.renderPass && G.renderPass.split); }, get plate() { return plateH; },
     rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },
     look: (x, z, d, polar, az) => play([{ to: { t: V(x, TILE_TOP + 4, z), d, polar, az }, dur: 1, ease: 'out' }]) };   // 截图走查用：看某一处
   return true;
