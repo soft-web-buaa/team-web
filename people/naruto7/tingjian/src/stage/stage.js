@@ -818,8 +818,9 @@ function pick(ev) {
   const r = u.ranges && hit.faceIndex != null ? u.ranges.find((x) => hit.faceIndex < x.end) : null;
   if (r && r.place) return { place: r.place };
   if (r && r.n) return { zone: u.zone, bldg: r.n, at: hit.point.clone() };
-  // 地面：落在地点圈出来的场地里（运动场：马路西边那一整片球场）就算那个地点。校园坐标是分米，世界坐标 x = X / 10、z = -Y / 10
-  if (u.zone) { const X = hit.point.x * 10, Y = -hit.point.z * 10, p = G.campus.places.find((q) => q.area && X > q.area[0] && Y > q.area[1] && X < q.area[2] && Y < q.area[3]); return p ? { place: p.id } : { zone: u.zone }; }
+  // 地面：落在地点圈出来的场地里（运动场：马路西边那一整片球场）就算那个地点。换到地块父节点的坐标系里：x = X / 10、z = -Y / 10（X、Y 是校园坐标，分米）
+  if (u.zone && u.tile) { const lp = hit.object.parent.worldToLocal(hit.point.clone()), X = lp.x * 10, Y = -lp.z * 10, p = G.campus.places.find((q) => q.area && X > q.area[0] && Y > q.area[1] && X < q.area[2] && Y < q.area[3]); return p ? { place: p.id } : { zone: u.zone }; }
+  if (u.zone) return { zone: u.zone };
   return null;
 }
 function wirePointer() {

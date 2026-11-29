@@ -944,6 +944,21 @@ const HOOP_GEO = mergeGeometries([new THREE.BoxGeometry(0.15, 3.05 * 1.6, 0.15).
   new THREE.BoxGeometry(1.0, 0.12, 0.15).translate(0.15, 2.6 * 1.6, 0)].map((g) => g.toNonIndexed()));
 const NET_GEO = (W) => mergeGeometries([new THREE.BoxGeometry(0.1, 1.1 * 1.6, 0.1).translate(0, 0.55 * 1.6, -W / 2 + 0.6), new THREE.BoxGeometry(0.1, 1.1 * 1.6, 0.1).translate(0, 0.55 * 1.6, W / 2 - 0.6),
   new THREE.BoxGeometry(0.04, 0.5, W - 1.2).translate(0, 1.4, 0)].map((g) => g.toNonIndexed()));
+// TD 体锻打卡走廊的障碍（组长 2026-11-29：和操场长边一样长、宽约 7 米、露天，一路是要打卡的障碍，器材最高 4 米左右）。
+// x 沿走廊、z 横过走廊、y 朝上；高度和球门、球网一样乘 1.6。一站一件，沿走廊轮着摆
+const bx = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z).toNonIndexed();
+const pair = (f) => [f(-1), f(1)];
+const COURSE_GEO = [
+  [...pair((s) => bx(0.08, 0.9 * 1.6, 0.08, 0, 0.45 * 1.6, s * 1.5)), bx(0.06, 0.08, 3.1, 0, 0.9 * 1.6, 0)],                                  // 跨栏
+  [bx(5, 0.14, 0.16, 0, 0.5 * 1.6, 0), ...pair((s) => bx(0.12, 0.5 * 1.6, 0.12, s * 2.2, 0.25 * 1.6, 0))],                                     // 平衡木
+  [bx(0.3, 1.6 * 1.6, 4, 0, 0.8 * 1.6, 0)],                                                                                                    // 翻越矮墙
+  [...pair((s) => bx(0.1, 2.4 * 1.6, 0.1, 0, 1.2 * 1.6, s * 1.2)), bx(0.06, 0.06, 2.5, 0, 2.4 * 1.6, 0)],                                       // 单杠
+  [...pair((s) => pair((t) => bx(0.1, 2.2 * 1.6, 0.1, s * 2, 1.1 * 1.6, t * 0.6))).flat(), ...pair((t) => bx(4.1, 0.08, 0.08, 0, 2.2 * 1.6, t * 0.6)),
+    ...[-1.5, -0.75, 0, 0.75, 1.5].map((x) => bx(0.05, 0.05, 1.2, x, 2.2 * 1.6, 0))],                                                           // 云梯
+  [...pair((s) => pair((t) => bx(0.14, 4 * 1.6, 0.14, s * 1.6, 2 * 1.6, t * 2))).flat(), ...pair((t) => bx(3.3, 0.1, 0.1, 0, 4 * 1.6, t * 2)),
+    ...[1, 2, 3].map((h) => bx(0.05, 0.05, 4, 1.6, h * 1.6, 0))],                                                                               // 攀爬架（最高的一件，4 米）
+  [...pair((s) => pair((t) => bx(0.08, 0.6 * 1.6, 0.08, s * 1.5, 0.3 * 1.6, t * 1.4))).flat(), bx(3.1, 0.04, 2.9, 0, 0.6 * 1.6, 0)],           // 钻网
+].map((parts) => mergeGeometries(parts));
 
 /** 一块印着字的纸牌（Canvas 贴图，仿宋）：模型上贴的园名、主楼屋顶的校名。w×h 米，平放（flat）或立着。 */
 function plate(text, w, h, { color = '#24304A', bg = null, flat = true, size = 0.72, weight = '' } = {}) {
@@ -1684,6 +1699,7 @@ function buildCampus() {
       o.position.y = BASE_TOP;
       o.receiveShadow = true;
       o.userData.zone = z.id;
+      o.userData.tile = true;   // 地块：它的父节点里，坐标就是校园坐标（米，z = -北）
       group.add(o);
       pickables.push(o);
       return o;
@@ -1697,7 +1713,7 @@ function buildCampus() {
       group.add(rd);
     }
     ground(z.green, TILE_TOP + 0.03, greenMat);
-    ground(z.track, TILE_TOP + 0.045, trackMat);
+    ground(z.track.concat(z.course || []), TILE_TOP + 0.045, trackMat);   // course：TD 体锻打卡走廊，露天的橡胶地面
     ground(z.pitch, TILE_TOP + 0.05, pitchMat);
     ground(z.water, TILE_TOP + 0.05, waterize(mat(DISC_PAL ? DISC_PAL.water : '#44749A', { metalness: 0.3, roughness: 0.12 }, '#4E5966')));
     // 场地画线：跑道分道线、球场边线
@@ -1849,6 +1865,13 @@ function buildCampus() {
       else if (/basketball/.test(sport) && q.L > 14) { put(HOOP_GEO, q.L / 2 - 1.6, 0, 0); put(HOOP_GEO, -q.L / 2 + 1.6, 0, Math.PI); }
       else if (/tennis|volleyball|badminton/.test(sport)) { put(NET_GEO(q.W), 0, 0, 0); }
     });
+    for (const r of z.course || []) {
+      const q = obbOf(ringM(r[0])), c = Math.cos(q.ang), sn = Math.sin(q.ang), n = Math.max(1, Math.floor(q.L / 12));
+      for (let k = 0; k < n; k++) {
+        const u = -q.L / 2 + (k + 0.5) * (q.L / n), g = COURSE_GEO[k % COURSE_GEO.length].clone();
+        g.rotateY(q.ang); g.translate(q.cx + u * c, 0, -(q.cy + u * sn)); kit.push(g);
+      }
+    }
     if (kit.length) { const o = new THREE.Mesh(mergeGeometries(kit), kitMat); o.castShadow = true; bgroup.add(o); }
     // 路灯：灯杆 + 灯头；入夜灯头发光、地上一圈暖色光斑
     const nL = z.lamps.length / 2;
