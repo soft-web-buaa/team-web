@@ -62,7 +62,7 @@ let waveTex = null, inscTex = null, inscCanvas = null;
 let platterMat = null, grooveTex = null, carriage = null, needleTip = null, ripples = [];
 let arm = null, contact = null, rim = null, lip = null, dial = null, hand = null, lampPool = null;
 let pmrem = null;
-let composer = null, gtao = null, bloom = null, tiltH = null, tiltV = null, sun = null, hemi = null, labelMat = null;
+let composer = null, gtao = null, bloom = null, tiltH = null, tiltV = null, sun = null, hemi = null, labelMat = null, labelTop = null;
 const U = { uNight: { value: 0 }, uLit: { value: 0 } };
 const nightMats = [];
 const forest = [];
@@ -960,12 +960,20 @@ function buildLabel() {
     g.fillText(ch, 0, 0);
     g.restore();
   });
-  // 校园四边外面的四条路（OpenStreetMap）：认得出是学院路上的这一块
-  paintStreets(g, k, '"Zhuque", "Noto Serif CJK SC", "STFangsong", "FangSong", serif');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  labelPaint = { c, g, k, tex };
+  // 校园四边外面的四条路（OpenStreetMap）：认得出是学院路上的这一块。路名牌和后来盖的落款画在另一张透明图上，
+  // 压在螺钿（inlay.js，0.46 米）上面
+  const T = 2048, top = document.createElement('canvas');
+  top.width = top.height = T;
+  const tg = top.getContext('2d'), tk = T / 2 / LABEL_R;
+  tg.translate(T / 2, T / 2);
+  paintStreets(tg, tk, '"Zhuque", "Noto Serif CJK SC", "STFangsong", "FangSong", serif');
+  const topTex = new THREE.CanvasTexture(top);
+  topTex.colorSpace = THREE.SRGBColorSpace;
+  topTex.anisotropy = 8;
+  labelPaint = { c: top, g: tg, k: tk, tex: topTex };
   // 夜里只让印字自己微微亮：另画一张只有字的图做自发光
   const e = document.createElement('canvas');
   e.width = e.height = 2048;
@@ -982,6 +990,11 @@ function buildLabel() {
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.4;
   mesh.receiveShadow = true;
+  labelTop = new THREE.MeshStandardMaterial({ map: topTex, transparent: true, depthWrite: false, roughness: 0.62, metalness: 0, emissiveMap: topTex, emissive: 0xffe6c4, emissiveIntensity: 0 });
+  const over = new THREE.Mesh(new THREE.CircleGeometry(LABEL_R, 128), labelTop);
+  over.position.z = 0.32;
+  over.receiveShadow = true;
+  mesh.add(over);
   return mesh;
 }
 // —— 校园：底座 + 十个区块（地块、道路、绿地、场地、楼、树、路灯）+ 体育馆一组地标 ——
@@ -2548,7 +2561,7 @@ export async function build(canvas, campusData, { tier: tn = 'mid', pause = asyn
   buildCarriage();
   buildComposer(t);
   return {
-    THREE, scene, camera, renderer, composer, gtao, bloom, tiltH, tiltV, sun, hemi, pmrem, labelMat, platterMat, grooveTex, waveTex, inscTex, inscCanvas,
+    THREE, scene, camera, renderer, composer, gtao, bloom, tiltH, tiltV, sun, hemi, pmrem, labelMat, labelTop, platterMat, grooveTex, waveTex, inscTex, inscCanvas,
     zoneObj, pinObj, heroObj, pickables, ripples, nightMats, forest, seasonal, snowU, U, rim, lip, dial, hand, lampPool, arm, contact, needleTip, ARM, STUDIO, PLINTH,
     armTo, setPlate, plateFade: (k) => { hourPlate.material.opacity = k; }, get hourPlate() { return hourPlate; }, studioEnv, paintBackdrop, get powerLed() { return powerLed; }, get shadowDisc() { return shadowDisc; }, campus,
   };

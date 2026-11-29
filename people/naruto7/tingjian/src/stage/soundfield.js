@@ -156,7 +156,7 @@ export function createField(renderer, campus, { n = 512 } = {}) {
     return [x, z];
   }
 
-  let cur = 0, acc = 0, simT = 0, t0 = 0, origin = null, active = false, live = false, at = null;
+  let cur = 0, acc = 0, simT = 0, t0 = 0, origin = null, active = false, live = false, at = null, gen = 0;
   const taps = [];
   const R = 4 / N;                     // 声源的半径（贴图坐标）：四格，约四分之一波长；再小就带出网格画不准的短波
   const GAIN = 0.02, TAP_GAIN = 0.12, PROBE_GAIN = 0.2;
@@ -169,7 +169,7 @@ export function createField(renderer, campus, { n = 512 } = {}) {
     at = anchor(x, z);
     taps.length = 0;
     taps.push({ x: at[0], z: at[1], t: simT, g: PROBE_GAIN });
-    t0 = simT; origin = key; active = true; acc = 0;
+    t0 = simT; origin = key; active = true; acc = 0; gen++;
     FIELD.now.value = 0;
     return at;
   }
@@ -235,7 +235,8 @@ export function createField(renderer, campus, { n = 512 } = {}) {
     return { peak, covered: open ? got / open : 0, late, far, age: active ? simT - t0 : 0, active, origin, dx, dt, N, k: FIELD.k.value };
   }
   return {
-    ok: true, step, tap, start, stop, anchor, probe, N,
+    ok: true, step, tap, start, stop, anchor, probe, N, mask: maskTex,
+    get gen() { return gen; }, get at() { return at; },
     get active() { return active; }, get origin() { return origin; }, get live() { return live; }, set live(v) { live = v; },
   };
 }

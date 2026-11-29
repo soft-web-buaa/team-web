@@ -15,6 +15,8 @@ import { paintGround, paintMedal, medalSpec } from './ground.js';
 import { createDataFx } from './datafx.js';
 import { attachSplat, detachSplat, stepSplat, splatState } from './splat.js';
 import { createField, FIELD } from './soundfield.js';
+import { createDome } from './dome.js';
+import { buildInlay } from './inlay.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
@@ -274,6 +276,7 @@ export function setData(d) {
 /** 全部条目（含史料与概念盘）：外圈一个学期一带。 */
 export function setBands(list) {
   S.bands = semesterBands(list).slice(-32);
+  S.leafList = list;
   S.open = S.bands.map((b, i) => S.open[i] || 0);
 }
 export const bands = () => S.bands.map((b) => ({ semester: b.semester, label: b.label, n: b.n }));
@@ -685,7 +688,7 @@ let envHex = '', envT = 0, bgKey = '';
 // 阴影（2026-11-26，进站掉帧）：阴影贴图原来每帧都把整个校园再画一遍。现在只在有东西动的时候重画：太阳挪了、区块在立起或抬起、
 // 地点楼在提起或转、盘落到针上、唱臂在动、季节换了、校园在沉。其余的帧沿用上一张
 let shadowDirty = true;
-let fieldIdle = 0;
+let fieldIdle = 0, lvlSlow = 0, lastPulse = 0;
 const fieldTap = (x, z) => { G.field.tap(x, z); fieldIdle = 0; };
 const sunLast = new THREE.Vector3();
 const tmpC = new THREE.Color();
@@ -738,6 +741,7 @@ function stepLight(now) {
   G.U.uLit.value = L.lit;
   for (const n of G.nightMats) n.mat.emissiveIntensity = L.night * n.k;
   G.labelMat.emissiveIntensity = 0.55 * L.night;
+  if (G.labelTop) G.labelTop.emissiveIntensity = 0.55 * L.night;
   if (G.hourPlate) G.hourPlate.material.emissiveIntensity = 0.2 + 0.9 * L.night;
   const placeDim = S.mode === 'place' ? 0.62 : 1;
   u.uBright.value = L.plat * placeDim;
@@ -1258,11 +1262,17 @@ function frame(now) {
     G.field.live = !!here;
     G.field.step(dt, here && pin.fieldAt ? [{ x: pin.fieldAt[0], z: pin.fieldAt[1], a: lvl }] : []);
     fieldIdle = here ? 0 : fieldIdle + dt;
+    // 声穹（dome.js）：一场开头发一层壳；之后录音每陡然响一下（比近半秒的平均高出一截）再发一层
+    lvlSlow += (lvl - lvlSlow) * (1 - Math.exp(-dt / 0.5));
+    if (here && lvl > 0.35 && lvl - lvlSlow > 0.2 && now - lastPulse > 700) { G.dome.pulse(Math.min(1, lvl)); lastPulse = now; }
+    G.dome.step(dt);
     const show = G.field.active && fieldIdle < 6;
     const kGoal = !show || S.mode === 'time' ? 0 : G.ground.visible ? 0.35 : S.mode === 'place' ? 0.7 : 1;
     FIELD.k.value += (kGoal - FIELD.k.value) * (1 - Math.exp(-dt / 0.4));
     if (!show && FIELD.k.value < 0.01 && G.field.active) G.field.stop();
   }
+  // 螺钿（inlay.js）：叶子跟着盘沿的钟点滑（整点换盘、手拨盘沿时；放音时盘沿跟着转盘转的那一段不算，不然叶子满藤乱跑）；正在放的那一片开成宝相花
+  G.inlay.update({ dialRot: G.hand ? 0 : (clock.shown / 24) * TAU - LAMP_PSI + dialDrag, night: G.U.uNight.value, pid: live && current ? current.e.id : null, seasonName: seasonCur || '秋', dt, entries: S.leafList });
   updateTags();
   stepLight(now);
   const at = current && current.e.at ? current.e.at : current && current.e.date ? `${current.e.date}T12:00:00` : null;
@@ -1382,6 +1392,8 @@ export async function init(canvasNode, labelsNode, campus) {
   G = await build(canvas, campus, { tier: t, pause });
   G.setPlate(plateText(plateH));
   G.field = createField(G.renderer, campus, { n: lite ? 256 : 512 });
+  G.inlay = buildInlay({ scene: G.scene, campus, LABEL_R });
+  G.dome = createDome(G.renderer, G.scene, G.field, { y0: TILE_TOP, night: G.U.uNight, studio: G.STUDIO });
   // 数据地图的地面：一块画布贴图，铺在区块地面上方一点（ground.js 画）
   G.groundCanvas = document.createElement('canvas');
   G.groundCanvas.width = G.groundCanvas.height = lite ? 1024 : 2048;
@@ -1442,7 +1454,7 @@ export async function init(canvasNode, labelsNode, campus) {
     // 走查量构件：地点楼里标了 userData.part 的部件，数个数、数朝上的面有几层高度（台阶）、量外接盒（米）、投到屏幕上的外接框
     part: (pid, name) => partOf(pid, name), partScreen: (pid, name) => partScreen(pid, name), get cam() { const p = poseNow(); return { az: p.az, polar: p.polar, d: p.d }; },
     get splat() { return splatState(); },
-    field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; },
+    field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), inlay: () => ({ n: G.inlay.count, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
     // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
     get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get plate() { return plateH; },
     rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },
