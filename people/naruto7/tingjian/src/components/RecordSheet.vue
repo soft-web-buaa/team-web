@@ -1,6 +1,6 @@
 <script setup>
 // 刚刻好的一张：地点（必填）、一句话、给谁听（公开 / 只给自己 / 封到某天）、落款。发出去先进发件箱，连上云就发。
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ui } from '../lib/ui.js';
 import { L, publish, say, play, signature, setSignature } from '../lib/library.js';
@@ -8,6 +8,8 @@ import { wavePath } from '../lib/wave.js';
 import * as stage from '../stage/stage.js';
 import { landingLine } from '../kesheng/web/rings.js';
 import { pushSig } from '../lib/seal.js';
+import { measure, paint, caption } from '../lib/voiceprint.js';
+import { clock } from '../lib/clock.js';
 
 const router = useRouter();
 const placeId = ref(ui.recPlace || '');
@@ -21,6 +23,23 @@ const env = computed(() => stage.envOf());
 const d = computed(() => (env.value ? wavePath(env.value, ui.take.seconds, 160, 40) : ''));
 const minDay = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const maxDay = new Date(Date.now() + 395 * 86400000).toISOString().slice(0, 10);
+// 声纹（voiceprint.js）：语谱图 + 认出这段声音用的地标峰 + 几个数。录的、传的都有
+const vp = ref(null), vpInfo = ref(null);
+const up = computed(() => ui.take && ui.take.source === 'upload');
+// 传上来的：什么时候录的（默认是文件的修改时间，可以改；不晚于现在、不早于三十六小时前——服务端只认这一段，再早就按发出的那一刻算）
+const pad = (n) => String(n).padStart(2, '0');
+const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const when = ref(ui.take && ui.take.at ? local(ui.take.at) : '');
+const whenMin = local(new Date(Date.now() - 36 * 3600000)), whenMax = local(new Date());
+function drawVp() {
+  if (!vp.value || !ui.take) return;
+  const m = measure(ui.take.pcm, ui.take.fs);
+  const W = Math.min(508, vp.value.parentElement.clientWidth || 508);
+  paint(vp.value, m, { W, H: 132, dark: !!clock.tokens.dark });
+  vpInfo.value = caption(m);
+}
+onMounted(drawVp);
+watch(() => clock.tokens.dark, drawVp);
 
 async function send() {
   err.value = '';
@@ -29,7 +48,7 @@ async function send() {
   busy.value = true;
   try {
     if (sig.value.grade || sig.value.dept || sig.value.name) { setSignature(sig.value); pushSig(sig.value); }
-    const take = ui.take;
+    const take = up.value && when.value ? { ...ui.take, at: new Date(Math.max(Date.parse(whenMin), Math.min(Date.now(), Date.parse(when.value)))) } : ui.take;
     const e = await publish(take, { placeId: placeId.value, note: note.value, visibility: vis.value === 'private' ? 'private' : 'public', capsuleUntil: vis.value === 'capsule' ? new Date(`${until.value}T08:00:00+08:00`).toISOString() : null });
     ui.take = null;
     stage.landOn(e.placeId);
@@ -49,9 +68,15 @@ function drop() {
 
 <template>
   <section class="rec-sheet" role="dialog" aria-labelledby="rec-h">
-    <p class="kicker">刚刻好的一张 · {{ ui.take.seconds.toFixed(1) }} 秒</p>
+    <p class="kicker">{{ up ? `刚传上来的一段 · ${ui.take.name || ''}` : '刚刻好的一张' }} · {{ ui.take.seconds.toFixed(1) }} 秒</p>
     <h2 id="rec-h" class="h2" style="margin-top: 0">它是在哪儿录的？</h2>
     <svg class="rec-wave" viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true"><path :d="d" /></svg>
+    <figure class="vp">
+      <canvas ref="vp" role="img" :aria-label="vpInfo ? `声纹：${vpInfo.line}` : '声纹'"></canvas>
+      <figcaption><b>声纹</b>　{{ vpInfo ? vpInfo.line : '在量……' }}<span v-if="vpInfo && vpInfo.why" class="why">{{ vpInfo.why }}。</span></figcaption>
+    </figure>
+    <p v-if="up && ui.take.note" class="fine">{{ ui.take.note }}</p>
+    <label v-if="up" class="field"><span>什么时候录的（默认是文件的修改时间）</span><input v-model="when" type="datetime-local" class="input" :min="whenMin" :max="whenMax"></label>
     <div class="places" role="radiogroup" aria-label="地点">
       <button v-for="p in L.places" :key="p.id" type="button" role="radio" class="chip" :class="{ on: placeId === p.id }" :aria-checked="placeId === p.id" @click="placeId = p.id">{{ p.name }}</button>
     </div>
@@ -91,6 +116,11 @@ function drop() {
 .rec-sheet::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 8px; background: color-mix(in srgb, var(--line) 70%, transparent) padding-box; }
 .rec-wave { width: 100%; height: 40px; display: block; margin: 0 0 16px; }
 .rec-wave path { fill: var(--ink); }
+.vp { margin: -6px 0 16px; }
+.vp canvas { display: block; width: 100%; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
+.vp figcaption { margin-top: 6px; font: 12px/1.5 var(--f-ui); color: color-mix(in srgb, var(--ink) 72%, transparent); }
+.vp figcaption b { color: var(--ink); font-weight: 600; letter-spacing: .08em; }
+.vp .why { display: block; color: #A2462F; }
 .places { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
 .sig { margin: 0 0 6px; }
 .sig summary { cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 6px 0; }

@@ -446,10 +446,12 @@ export async function deleteDisc(e) {
   return true;
 }
 
-let flushing = false;
-/** 把发件箱发出去。连不上就留着；被服务端拒绝的标「被退回」并写明原因。 */
+let flushing = false, flushAgain = false;
+/** 把发件箱发出去。连不上就留着；被服务端拒绝的标「被退回」并写明原因。
+ *  正在发的时候又来了一张（比如钉一句话的那一轮还没发完，就传了一段）：记一笔，这一轮发完再发一轮——
+ *  原来是直接返回，新来的那张就一直躺在发件箱里，等下一次别的事情碰巧再叫 flush（2026-11-30 走查查出来的） */
 export async function flush() {
-  if (flushing) return;
+  if (flushing) { flushAgain = true; return; }
   flushing = true;
   try {
     for (const item of [...L.pending]) {
@@ -493,6 +495,7 @@ export async function flush() {
     L.pending = [...L.pending];
     syncEchoes();
   }
+  if (flushAgain) { flushAgain = false; if (L.online !== false) await flush(); }
 }
 
 // ====================================================================================

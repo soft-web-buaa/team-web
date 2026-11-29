@@ -8,13 +8,14 @@ import { L, say, inscription } from '../lib/library.js';
 import * as audio from '../lib/audio.js';
 import * as stage from '../stage/stage.js';
 import { goHour, clock } from '../lib/clock.js';
+import { uploadFile } from '../lib/upload.js';
 
 const route = useRoute();
 const MAX = 10;
 let mic = null, chunks = [], mode = 'hold', released = false, at = null;
 const C = 2 * Math.PI * 16;
 const dash = computed(() => C * (1 - Math.min(1, ui.rec.n / (MAX * ui.rec.fs))));
-const label = computed(() => (ui.rec.state === 'opening' ? '在开麦克风' : ui.rec.state === 'rec' ? (mode === 'toggle' ? '再按一次停' : `松手就停 · ${(ui.rec.n / ui.rec.fs).toFixed(1)} 秒`) : '按住　刻十秒'));
+const label = computed(() => (ui.rec.state === 'opening' ? '在开麦克风' : ui.rec.state === 'rec' && ui.rec.src === 'upload' ? `正在刻上传的那一段 · ${(ui.rec.n / ui.rec.fs).toFixed(1)} 秒` : ui.rec.state === 'rec' ? (mode === 'toggle' ? '再按一次停' : `松手就停 · ${(ui.rec.n / ui.rec.fs).toFixed(1)} 秒`) : '按住　刻十秒'));
 
 async function start(m) {
   if (ui.rec.state !== 'idle') { if (ui.rec.state === 'rec' && mode === 'toggle') stop(); return; }
@@ -58,6 +59,8 @@ function stop() {
   ui.take = { pcm, fs, at, seconds: n / fs, tex: r && r.tex };
   stage.load({ id: `take-${at.getTime()}`, pcm, fs, seconds: n / fs }, { autoplay: true, label: '刚刻的一张　还没发出去' });
 }
+// 刻钮旁边一颗小钮：传一段已经录好的声音（手机里的、录音笔的），和按住刻走同一条路
+function pickFile(ev) { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (f) uploadFile(f, route.name === 'place' ? route.params.id : null); }
 function down(ev) { if (ev.button !== 0) return; ev.preventDefault(); start('hold'); }
 function up() { if (mode === 'hold') stop(); else if (ui.rec.state === 'opening') released = true; }
 function key(ev) {
@@ -78,4 +81,9 @@ function key(ev) {
     </svg>
     <span>{{ label }}</span>
   </button>
+  <label v-show="ui.rec.state === 'idle'" class="press-up" title="传一段录好的声音（最长十秒）" aria-label="传一段录好的声音：WAV、MP3、M4A，最长十秒">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5" /><path d="M5 15v3.5h14V15" /></svg>
+    <span>传一段</span>
+    <input type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac" class="sr-only" @change="pickFile">
+  </label>
 </template>

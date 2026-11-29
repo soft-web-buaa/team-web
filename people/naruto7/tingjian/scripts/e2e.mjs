@@ -135,7 +135,8 @@ console.log('— 1b. 唱机就是钟、换盘');
   t('换盘键：换完钟点牌是十九时，电台放十九点前后 45 分钟里录的', s.plate === 19 && s.at === 19 && Math.min(dh, 24 - dh) <= 0.75);
   // 整点自己换：?from=18.995 从 18:59:42 起走，过了整点自己换成十九时
   await go(p, '?from=18.995#/');
-  const auto = await until(p, () => window.__radio.disc === 19 && !window.__radio.swapping && window.__stage.plate === 19, null, 50000);
+  // 软件渲染下这一页要先建场景（约二十秒）才开始走钟，再加换盘的六秒半：给足九十秒
+  const auto = await until(p, () => window.__radio.disc === 19 && !window.__radio.swapping && window.__stage.plate === 19, null, 90000);
   t('整点自己换：过了七点，盘自己换成十九时', auto && (await st()).at == null);
 }
 
@@ -331,6 +332,44 @@ const mine = await p.evaluate(async () => { const r = await fetch('/api/discs');
 t('发出去了：云上有这一张（地点、时段、学期由服务端算）', mine.length === 1 && mine[0].placeId === 'XY04' && !!mine[0].slot && !!mine[0].semester);
 const discId = mine[0] && mine[0].id;
 
+// —— 5b. 传一段录好的声音（不开麦克风）→ 刻上盘 → 声纹 → 发出去 ——
+console.log('— 5b. 传一段');
+{
+  // 一段 3 秒的 WAV：几阵起伏的两个音（走查里现做，不带任何真实录音）
+  const fs0 = 24000, n = fs0 * 3, wav = Buffer.alloc(44 + n * 2);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(fs0, 24); wav.writeUInt32LE(fs0 * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) { const s = i / fs0, env = Math.max(0, Math.sin(s * 3.1)) ** 2; wav.writeInt16LE(Math.round(9000 * env * (Math.sin(2 * Math.PI * 440 * s) + 0.6 * Math.sin(2 * Math.PI * 1320 * s))), 44 + i * 2); }
+  const f = path.join(out, 'e2e-upload.wav'); fs.writeFileSync(f, wav);
+  const inp = await p.$('.press-up input[type=file]');
+  t('传一段：刻钮旁边有「传一段」', !!inp);
+  if (inp) {
+    await inp.uploadFile(f);   // 还在晨兴的地点页：地点应预选为晨兴
+    await p.waitForFunction(() => /上传/.test(document.querySelector('.press span')?.textContent || ''), { timeout: 8000 }).catch(() => {});
+    t('传一段：刻钮写着正在刻上传的那一段', /上传/.test(await text(p, '.press')));
+    await p.waitForSelector('.rec-sheet .vp canvas', { timeout: 20000 }).catch(() => {});
+    const vp = await text(p, '.rec-sheet .vp');
+    t(`传一段：刻完出现表单和声纹（${vp.slice(0, 60)}）`, (await text(p, '.rec-sheet .kicker')).includes('传上来') && /地标峰/.test(vp));
+    t('传一段：有「什么时候录的」，地点预选为晨兴', !!(await p.$('.rec-sheet input[type=datetime-local]')) && (await text(p, '.rec-sheet .chip.on')) === '晨兴音乐厅');
+    await p.type('.rec-sheet input[maxlength="40"]', '走查传的一段');
+    await p.screenshot({ path: path.join(out, '5b-before-send.png') });
+    console.log('  表单：', await p.evaluate(() => JSON.stringify({ note: document.querySelector('.rec-sheet input[maxlength="40"]')?.value, chip: document.querySelector('.rec-sheet .chip.on')?.textContent, btn: [...document.querySelectorAll('.rec-sheet .btn')].map((b) => b.textContent.trim() + (b.disabled ? '(禁)' : '')) })));
+    await p.click('.rec-sheet .btn');
+    await sleep(600);
+    console.log('  点完：', await p.evaluate(() => JSON.stringify({ sheet: !!document.querySelector('.rec-sheet'), err: document.querySelector('.rec-sheet .err')?.textContent || '' })));
+    await p.waitForFunction(() => !document.querySelector('.rec-sheet'), { timeout: 20000 }).catch(() => {});
+    await sleep(1500);
+    const why = await text(p, '.rec-sheet .err').catch(() => '');
+    if (why) console.log('  传一段没发出去：', why);
+    // 发件箱是异步发的：等它真上了云（最多十五秒），没上就把纸上那一行的状态和提示打出来
+    await until(p, async () => (await (await fetch('/api/discs')).json()).discs.some((d) => d.note === '走查传的一段'), null, 15000).catch(() => {});
+    const up = await p.evaluate(async () => { const r = await fetch('/api/discs'); return (await r.json()).discs.filter((d) => d.note === '走查传的一段'); });
+    if (!up.length) console.log('  发件箱 outbox：', await p.evaluate(async () => { const u = performance.getEntriesByType('resource').map((r) => r.name).find((n) => n.includes('/lib/library.js')); const lib = u ? await import(u) : null; return lib ? JSON.stringify(lib.L.pending.map((x) => [x.kind, x.state, x.error || '', x.disc && x.disc.note])) : '(拿不到)'; }), '在线', await p.evaluate(async () => { const u = performance.getEntriesByType('resource').map((r) => r.name).find((n) => n.includes('/lib/library.js')); return u ? (await import(u)).L.online : null; }));
+    if (!up.length) console.log('  发件箱：', await p.evaluate(() => JSON.stringify([...document.querySelectorAll('.paper .disc-row')].map((r) => r.textContent.trim().slice(0, 50)).filter((t) => t.includes('走查传')))), '提示：', await text(p, '.toast').catch(() => ''));
+    t('传一段：发出去了，云上有这一张', up.length === 1 && up[0].placeId === 'XY04' && up[0].seconds > 2.5);
+  }
+}
+
 // —— 6. 钉一句话 ——
 console.log('— 6. 钉一句话');
 await p.evaluate(() => { location.hash = '#/place/XY04'; });
@@ -433,7 +472,7 @@ t(`看板：心情 6 种、${NP} × 24 的热力格`, (await p.$$('.moods .mood'
 
 await go(p, '?h=19#/mine');
 await sleep(2500);
-t('A 的「我的」：刻过一张', (await text(p, '.paper .h1')).startsWith('1 张'));
+t('A 的「我的」：刻过两张（按住刻的一张 + 传上来的一段）', (await text(p, '.paper .h1')).startsWith('2 张'));
 const tabsM = await p.$$('.paper [role=tab]');
 await p.evaluate(() => [...document.querySelectorAll('.paper [role=tab]')].find((b) => b.textContent.includes('回应我的')).click());   // 我刻的 / 唱片架 / 收藏 / 我的帖子 / 共建 / 回应我的 / 刻声卡（按字找，加页签不会错位）
 await sleep(500);
