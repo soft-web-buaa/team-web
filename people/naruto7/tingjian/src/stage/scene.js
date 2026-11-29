@@ -17,6 +17,7 @@ import { TURN, TEX_W, BANDS, R0, R1, PITCH, MAX_SEC } from '../kesheng/web/groov
 import { buildLandmarks, paintStreets } from './landmarks.js';
 import { TEX, loadCampusTex } from './campusTex.js';
 import { FIELD } from './soundfield.js';
+import { INDEX } from './changer.js';
 import { FUNC_CARD, ERA, ROOF_PAPER, POOL_STONE, STYLE, tintOf, facadeOf, offsetRing, ringArea, obbOf, SCENERY } from '../kesheng/web/plan3d/model.js';
 
 export const EX = 1.6;                       // 竖向放大（楼高是作者估算，放大只为看得清体量）
@@ -64,6 +65,28 @@ let arm = null, contact = null, rim = null, lip = null, dial = null, hand = null
 let pmrem = null;
 let composer = null, gtao = null, bloom = null, tiltH = null, tiltV = null, sun = null, hemi = null, labelMat = null, labelTop = null;
 const U = { uNight: { value: 0 }, uLit: { value: 0 } };
+// —— 换片那一帧画两遍（changer.js、stage.js 的 stepSwap）：CLIP 是全站唯一一块全局裁剪面，建渲染器时就挂上，平时放在一千万米外、不裁任何东西
+//    （个数不变，换片时才不会让全站的着色器重编）。split 不为空时：先把裁剪面摆成「留东边」，套旧钟点的光画一遍（连背景）；
+//    再翻成「留西边」，套新钟点的光、不清屏不画背景再画一遍。两遍各重算一次阴影（太阳方向不同）。自定义着色器要 clipping: true 并带裁剪片段 ——
+export const CLIP = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e7);
+class SplitPass extends RenderPass {
+  constructor(s, c) { super(s, c); this.split = null; }
+  render(r, w, rb, dt, m) {
+    const s = this.split;
+    if (!s) { super.render(r, w, rb, dt, m); return; }
+    CLIP.normal.set(1, 0, 0); CLIP.constant = -s.x;
+    s.apply('A'); r.shadowMap.needsUpdate = true;
+    super.render(r, w, rb, dt, m);
+    const bg = this.scene.background, clear = this.clear;
+    this.scene.background = null; this.clear = false;
+    CLIP.normal.set(-1, 0, 0); CLIP.constant = s.x;
+    s.apply('B'); r.shadowMap.needsUpdate = true;
+    super.render(r, w, rb, dt, m);
+    this.scene.background = bg; this.clear = clear;
+    CLIP.normal.set(1, 0, 0); CLIP.constant = 1e7;
+  }
+}
+let renderPass = null;
 const nightMats = [];
 const forest = [];
 const seasonal = [];
@@ -175,7 +198,8 @@ let tierNow = 'mid';
 function buildComposer(t) {
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: t.msaa });
   composer = new EffectComposer(renderer, rt);
-  composer.addPass(new RenderPass(scene, camera));
+  renderPass = new SplitPass(scene, camera);
+  composer.addPass(renderPass);
   gtao = new GTAOPass(scene, camera, 1, 1, undefined,
     { radius: 14, distanceExponent: 1.4, thickness: 12, scale: 1.25, samples: 16, screenSpaceRadius: false },
     { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
@@ -547,6 +571,7 @@ function buildPlatter() {
   inscTex.minFilter = THREE.LinearMipmapLinearFilter;
   inscTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   platterMat = new THREE.ShaderMaterial({
+    clipping: true,
     uniforms: {
       uG: { value: grooveTex }, uAngle: { value: 0 }, uPlay: { value: 0 }, uCut: { value: 0 }, uDur: { value: MAX_SEC },
       uTrail: { value: 0 }, uHas: { value: 0 }, uBright: { value: 1 },
@@ -558,10 +583,14 @@ function buildPlatter() {
       uBoxCol: { value: STUDIO.map((b) => new THREE.Vector3(b.color.r, b.color.g, b.color.b).multiplyScalar(b.i)) },
     },
     vertexShader: `varying vec2 vP; varying vec3 vW;
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      #include <clipping_planes_pars_vertex>
+      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = vec2(w.x, -w.z); vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+      #include <clipping_planes_vertex>
+      }`,
     fragmentShader: `
       precision highp float;
       varying vec2 vP; varying vec3 vW;
+      #include <clipping_planes_pars_fragment>
       uniform sampler2D uG;
       uniform float uAngle, uPlay, uCut, uDur, uTrail, uHas, uBright, uActOn;
       uniform vec3 uCam, uSunDir, uSunCol;
@@ -602,6 +631,7 @@ function buildPlatter() {
         return exp(-t * t / (w * w)) * (1.0 - smoothstep(0.62, 0.78, tilt)) * smoothstep(0.0, 0.3, H.y);
       }
       void main() {
+        #include <clipping_planes_fragment>
         float rho = length(vP);
         float px = max(fwidth(rho), 1e-3);
         vec3 V = normalize(uCam - vW);
@@ -796,10 +826,12 @@ function buildLamp() {
   scene.add(g);
   lampPool = new THREE.Mesh(polarRing(RP + 1, PR - 0.5, 96, LAMP_PSI - 0.22, 0.44), new THREE.ShaderMaterial({
     uniforms: { uK: { value: 0.6 }, uC: { value: new THREE.Color(COL.scope) } },
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    clipping: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: 'varying vec2 vUv;\n#include <clipping_planes_pars_vertex>\nvoid main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <clipping_planes_vertex>\n}',
     fragmentShader: `uniform float uK; uniform vec3 uC; varying vec2 vUv;
+      #include <clipping_planes_pars_fragment>
       void main() {
+        #include <clipping_planes_fragment>
         float a = (vUv.x - 0.5) * 0.44, core = exp(-pow(a / 0.016, 2.0)), spill = exp(-pow(a / 0.07, 2.0));
         float edge = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
         gl_FragColor = vec4(uC * uK * (0.55 * spill + 0.9 * core) * edge, 1.0);
@@ -864,6 +896,15 @@ function buildPlinth() {
   x2.font = `${12 * k}px "Zhuque", "Noto Serif CJK SC", "STFangsong", "FangSong", serif`;
   x2.fillStyle = 'rgba(214,218,222,0.6)';
   x2.fillText('每分钟转数', px, py + 24 * k);
+  // 后沿：钟点片仓（changer.js 的 INDEX），格前印钟点，左头一行小字
+  x2.fillStyle = 'rgba(214,218,222,0.55)';
+  x2.textAlign = 'center';
+  x2.font = `${9 * k}px "Zhuque", "Noto Serif CJK SC", "STFangsong", "FangSong", serif`;
+  for (let h = 0; h < INDEX.n; h++) { [px, py] = P(INDEX.x0 + h * INDEX.dx, INDEX.z + 27); x2.fillText(String(h), px, py); }
+  x2.textAlign = 'right';
+  x2.font = `${13 * k}px "Zhuque", "Noto Serif CJK SC", "STFangsong", "FangSong", serif`;
+  [px, py] = P(INDEX.x0 - 24, INDEX.z + 5); x2.fillText('钟点片仓', px, py);
+  x2.textAlign = 'start';
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -2527,6 +2568,7 @@ export async function build(canvas, campusData, { tier: tn = 'mid', pause = asyn
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(dprOf(t));
   renderer.shadowMap.enabled = true;
+  renderer.clippingPlanes = [CLIP];
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -2561,7 +2603,7 @@ export async function build(canvas, campusData, { tier: tn = 'mid', pause = asyn
   buildCarriage();
   buildComposer(t);
   return {
-    THREE, scene, camera, renderer, composer, gtao, bloom, tiltH, tiltV, sun, hemi, pmrem, labelMat, labelTop, platterMat, grooveTex, waveTex, inscTex, inscCanvas,
+    THREE, scene, camera, renderer, composer, renderPass, gtao, bloom, tiltH, tiltV, sun, hemi, pmrem, labelMat, labelTop, platterMat, grooveTex, waveTex, inscTex, inscCanvas,
     zoneObj, pinObj, heroObj, pickables, ripples, nightMats, forest, seasonal, snowU, U, rim, lip, dial, hand, lampPool, arm, contact, needleTip, ARM, STUDIO, PLINTH,
     armTo, setPlate, plateFade: (k) => { hourPlate.material.opacity = k; }, get hourPlate() { return hourPlate; }, studioEnv, paintBackdrop, get powerLed() { return powerLed; }, get shadowDisc() { return shadowDisc; }, campus,
   };

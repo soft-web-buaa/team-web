@@ -17,6 +17,7 @@ import { attachSplat, detachSplat, stepSplat, splatState } from './splat.js';
 import { createField, FIELD } from './soundfield.js';
 import { createDome } from './dome.js';
 import { buildInlay } from './inlay.js';
+import { buildChanger } from './changer.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
@@ -699,8 +700,8 @@ const NIGHT_T = tokensAt(21.5);
 const MOON = new THREE.Color().setRGB(0.46, 0.58, 0.86), MOON_GROUND = new THREE.Color().setRGB(0.03, 0.045, 0.08);
 let nightK = 0, mixed = null;
 const lerpA = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-function toks() {
-  const a = clock.tokens;
+/** 一组钟点配色再按数据地图的入夜程度（nightK）往夜色里混。 */
+function mixNight(a) {
   if (nightK < 0.001) return a;
   const b = NIGHT_T, t = nightK;
   if (!mixed || mixed.a !== a || mixed.t !== t) {
@@ -711,8 +712,21 @@ function toks() {
   }
   return mixed.v;
 }
-function stepLight(now) {
-  const T = toks(), L = T.light;
+const toks = () => mixNight(clock.tokens);
+// 环境贴图（PMREM）按光色缓存：换片那几秒一帧两遍、两种光色来回切，不能每次重烘
+const envCache = new Map();
+function envFor(hex, rig) {
+  let e = envCache.get(hex);
+  if (!e) {
+    e = G.studioEnv(G.pmrem, rig.light);
+    envCache.set(hex, e);
+    while (envCache.size > 6) { const [k0, v0] = envCache.entries().next().value; if (v0 === G.scene.environment) break; v0.dispose(); envCache.delete(k0); }
+  }
+  return e;
+}
+/** 套一组钟点的光。T 默认是此刻的；换片时 stage 一帧套两次（旧、新），force 让环境贴图当场切、bg 为假时不重画背景。 */
+function stepLight(now, T = toks(), { force = false, bg = true } = {}) {
+  const L = T.light;
   const az = (L.az * Math.PI) / 180, el = (L.el * Math.PI) / 180;
   G.sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(2400);
   if (G.sun.position.distanceToSquared(sunLast) > 4) { sunLast.copy(G.sun.position); shadowDirty = true; }
@@ -732,11 +746,9 @@ function stepLight(now) {
   G.hemi.groundColor.setRGB(rig.ground[0], rig.ground[1], rig.ground[2]).lerp(MOON_GROUND, mk);
   G.hemi.intensity = L.hemi;
   // 环境贴图（金属件、楼面上的软箱反射）：光色变了才重烘，最多 0.7 秒一次（PMREM 一次几十毫秒）
-  if (hexCol !== envHex && now - envT > 700) {
+  if (hexCol !== envHex && (force || now - envT > 700)) {
     envHex = hexCol; envT = now;
-    const old = G.scene.environment;
-    G.scene.environment = G.studioEnv(G.pmrem, rig.light);
-    if (old) old.dispose();
+    G.scene.environment = envFor(hexCol, rig);
   }
   G.scene.environmentIntensity = 1 - 0.93 * L.night;
   G.U.uNight.value = L.night;
@@ -768,7 +780,7 @@ function stepLight(now) {
   G.lip.material.roughness = 0.18 + 0.3 * L.night;
   if (G.lampPool) G.lampPool.material.uniforms.uK.value = 0.65 + 0.75 * L.night;   // 那盏灯：白天淡淡一小片，入夜才显出光来
   const key = `${T.bg0.map(Math.round)}|${T.bg1.map(Math.round)}`;
-  if (key !== bgKey) {
+  if (bg && key !== bgKey) {
     bgKey = key;
     G.paintBackdrop(tmpC.setRGB(T.bg0[0] / 255, T.bg0[1] / 255, T.bg0[2] / 255, THREE.SRGBColorSpace).clone(), new THREE.Color().setRGB(T.bg1[0] / 255, T.bg1[1] / 255, T.bg1[2] / 255, THREE.SRGBColorSpace));
   }
@@ -1047,7 +1059,7 @@ function goTier(t) {
   quality.samples = []; quality.last = 0; quality.after = performance.now() + 1500;
 }
 function watchFrames(now) {
-  if (quality.pinned || now < quality.after || shot || quality.samples.length >= 45) { quality.last = now; return; }
+  if (quality.pinned || now < quality.after || shot || sw || quality.samples.length >= 45) { quality.last = now; return; }
   if (quality.last) quality.samples.push(now - quality.last);
   quality.last = now;
   if (quality.samples.length < 45) return;
@@ -1081,29 +1093,55 @@ let sw = null, plateH = Math.floor(clock.now);
 const SWAP_MS = 6500, ease3 = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 export const swapping = () => !!sw;
 export const plateHour = () => plateH;
-/** 换成 h 点的盘。返回的 promise 在唱臂回到盘上方时兑现（中途有人放别的、开始刻，就当场换完）。 */
+/** 换成 h 点的盘。返回的 promise 在唱臂回到盘上方时兑现（中途有人放别的、开始刻，就当场换完）。
+ *  从侧面换片（changer.js）：片仓里那一格的片沉下去，一张玻璃片从西边画外平着滑进来，前沿外面一道光幕扫过校园——
+ *  光幕西边已经是新钟点的光、东边还是旧的（这几秒一帧画两遍，见 scene.js 的 SplitPass）；片停在盘心上方、落下、化进盘里，钟点牌换字。
+ *  旧、新两头的光：换盘键这边 radio 刚把钟点拨过去（clock.target 是新的、clock.shown 还没动），4.8 秒走完，正好和光幕扫完对上；
+ *  整点自己换时两头几乎一样，就不分两遍画。 */
 export function swapDisc(h) {
   if (sw) return sw.done;
   if (motorOn) setMotor(false, true);
   let res; const done = new Promise((r) => { res = r; });
-  sw = { t0: performance.now(), h: Math.floor(wrap(h)), res, done, drawn: false };
-  if (reduced || !built) endSwap();
+  sw = { t0: performance.now(), h: Math.floor(wrap(h)), from: plateH, res, done, drawn: false };
+  if (reduced || !built) { endSwap(); return done; }
+  const A = mixNight(tokensAt(clock.shown)), B = mixNight(tokensAt(clock.target)), a = A.light, b = B.light;
+  const daz = Math.abs(((b.az - a.az + 540) % 360) - 180);
+  sw.A = A; sw.B = B;
+  sw.split = !lite && (Math.abs(a.night - b.night) > 0.02 || Math.abs(a.i - b.i) > 0.08 || daz > 3 || toHex(a.col) !== toHex(b.col));
+  if (sw.split) for (const T of [A, B]) { const hx = toHex(T.light.col); envFor(hx, rigFor(hx)); }   // 两头的环境贴图先烘好，扫的时候不卡
+  G.changer.begin(sw.h, sw.from, B, b.night);
   return done;
 }
 function endSwap() {
   if (!sw) return;
   const s = sw; sw = null;
   if (!s.drawn) { plateH = s.h; if (G) G.setPlate(plateText(s.h)); }
-  if (G) G.plateFade(1);
+  if (G) { G.plateFade(1); G.changer.end(); G.renderPass.split = null; }
   s.res();
 }
+const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 function stepSwap(now) {
   if (!sw) return null;
   const t = now - sw.t0, seg = (a, b) => ease3(Math.min(1, Math.max(0, (t - a) / (b - a))));
-  if (!sw.drawn && t >= 2600) { sw.drawn = true; plateH = sw.h; G.setPlate(plateText(sw.h)); }   // 盘转到一半，钟点牌换字
-  G.plateFade(t < 2600 ? 1 - seg(1900, 2600) : seg(2600, 3400));
+  // 片心从西边画外（x = −3000）滑到盘心，越到后头越慢；光幕贴在片的前沿外面三十米，片停稳前后再自己加速扫过盘的东半边和唱臂
+  const k = Math.min(1, Math.max(0, (t - 900) / 3400)), e = 1 - (1 - k) * (1 - k);
+  const cx = -3000 + 3000 * e, wipe = cx + G.changer.DR + 30 + 735 * Math.pow(Math.min(1, Math.max(0, (t - 3600) / 1200)), 2);
+  G.changer.swapStep(t, cx, wipe);
+  if (sw.split && t > 900 && t < 4800) {
+    const p = Math.min(1, Math.max(0, (wipe + 1700) / 3400));
+    const Abg = { ...sw.A, bg0: lerp3(sw.A.bg0, sw.B.bg0, p), bg1: lerp3(sw.A.bg1, sw.B.bg1, p) };
+    G.renderPass.split = {
+      x: wipe,
+      apply: (side) => {
+        stepLight(now, side === 'A' ? Abg : sw.B, { force: true, bg: side === 'A' });
+        G.changer.showNew(side === 'B');
+      },
+    };
+  } else G.renderPass.split = null;
+  if (!sw.drawn && t >= 4300) { sw.drawn = true; plateH = sw.h; G.setPlate(plateText(sw.h)); }   // 片落下的那一刻，钟点牌换字
+  G.plateFade(t < 4300 ? 1 - seg(3700, 4300) : seg(4500, 5200));
   if (t >= SWAP_MS) { endSwap(); return null; }
-  return { lift: seg(0, 700) - seg(5400, 6500), rest: seg(500, 1800) - seg(4600, 5800), turn: TAU * seg(1700, 4900) };
+  return { lift: seg(0, 700) - seg(5400, 6500), rest: seg(500, 1800) - seg(4600, 5800), turn: 0 };
 }
 
 // —— 唱机就是钟：钟点 h 刻在盘沿 psi = h/24·2π 处，盘沿转 −shown/24·2π，全站正显示的钟点（clock.shown）就停在北边那盏灯下（LAMP_PSI）。
@@ -1276,7 +1314,8 @@ function frame(now) {
   // 螺钿（inlay.js）：叶子跟着盘沿的钟点滑（整点换盘、手拨盘沿时；放音时盘沿跟着转盘转的那一段不算，不然叶子满藤乱跑）；正在放的那一片开成宝相花
   G.inlay.update({ dialRot: G.hand ? 0 : (clock.shown / 24) * TAU - LAMP_PSI + dialDrag, night: G.U.uNight.value, pid: live && current ? current.e.id : null, seasonName: seasonCur || '秋', dt, entries: S.leafList });
   updateTags();
-  stepLight(now);
+  if (!(G.renderPass && G.renderPass.split)) stepLight(now);
+  G.changer.update({ entries: S.leafList, onPlate: plateH, night: G.U.uNight.value, dt, t: sw ? now - sw.t0 : null });
   const at = current && current.e.at ? current.e.at : current && current.e.date ? `${current.e.date}T12:00:00` : null;
   applySeason((at && seasonOf(at)) || seasonOf(new Date()) || '秋');
   // 移轴：焦平面落在镜头看的那一点；地点模式下虚得多，盘面退成模糊的轮廓
@@ -1395,6 +1434,8 @@ export async function init(canvasNode, labelsNode, campus) {
   G.setPlate(plateText(plateH));
   G.field = createField(G.renderer, campus, { n: lite ? 256 : 512 });
   G.inlay = buildInlay({ scene: G.scene, campus, LABEL_R });
+  G.changer = buildChanger({ scene: G.scene, RP, LABEL_R, PLINTH: G.PLINTH, STUDIO: G.STUDIO, scope: COL.scope, plateText,
+    hourColor: (h) => { const t = tokensAt(h + 0.5), c = new THREE.Color().setRGB(t.bg0[0] / 255, t.bg0[1] / 255, t.bg0[2] / 255, THREE.SRGBColorSpace).lerp(new THREE.Color().setRGB(t.light.col[0] / 255, t.light.col[1] / 255, t.light.col[2] / 255, THREE.SRGBColorSpace), 0.3); return c.multiplyScalar(0.95 / Math.max(c.r, c.g, c.b, 1e-3)); } });
   G.dome = createDome(G.renderer, G.scene, G.field, { y0: TILE_TOP, night: G.U.uNight, studio: G.STUDIO });
   // 数据地图的地面：一块画布贴图，铺在区块地面上方一点（ground.js 画）
   G.groundCanvas = document.createElement('canvas');
@@ -1459,7 +1500,7 @@ export async function init(canvasNode, labelsNode, campus) {
     get splat() { return splatState(); },
     field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), routes: () => S.routes || null, inlay: () => ({ n: G.inlay.count, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
     // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
-    get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get plate() { return plateH; },
+    get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get swapT() { return sw ? performance.now() - sw.t0 : null; }, pickDial: (h) => cb.dial && cb.dial(h), get split() { return !!(G.renderPass && G.renderPass.split); }, get plate() { return plateH; },
     rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },
     look: (x, z, d, polar, az) => play([{ to: { t: V(x, TILE_TOP + 4, z), d, polar, az }, dur: 1, ease: 'out' }]) };   // 截图走查用：看某一处
   return true;

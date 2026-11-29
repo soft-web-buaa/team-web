@@ -53,7 +53,7 @@ function zoom() { close.value = !close.value; stage.zoomGroove(close.value); }
       <template v-else><button type="button" class="link" @click="startRadio">听此刻电台</button>：这些声音一张接一张自己放下去。</template>
     </p>
     <p class="fine swap">
-      <template v-if="R.swapping">正在换盘：唱臂回到架上，盘转一圈，标签换成{{ cnHour(R.disc) }}。</template>
+      <template v-if="R.swapping">正在换盘：唱臂回到架上，后沿的片仓里取出{{ cnHour(R.disc) }}那一片，从侧面滑进来，光幕扫过的地方先换成{{ cnHour(R.disc) }}的光。</template>
       <template v-else>每到整点自己换一张。等不及可以<button type="button" class="link" @click="swapNext">换到{{ cnHour(R.disc + 1) }}</button>，或者按住唱盘最外面那圈刻着地支的钟拨一拨，拨到哪个钟点就换哪张<template v-if="R.at != null">；<button type="button" class="link" @click="backToNow()">回到此刻</button></template>。</template>
     </p>
     <ol class="discs">

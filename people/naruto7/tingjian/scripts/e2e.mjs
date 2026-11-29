@@ -254,7 +254,7 @@ console.log('— 3b. 数据地图');
 await p.evaluate(() => { location.hash = '#/community?map=data'; });
 await sleep(1500);
 t('数据地图：有「看什么」和「怎么画」', !!(await p.$('[aria-label="看什么"]')) && !!(await p.$('[aria-label="怎么画"]')));
-for (const f of ['星云', '夜景', '曲面', '注满']) {
+for (const f of ['星云', '夜景', '声穹', '注满']) {
   await p.evaluate((f) => [...document.querySelectorAll('[aria-label="怎么画"] [role=radio]')].find((x) => x.textContent.includes(f)).click(), f);
   await sleep(700);
 }
