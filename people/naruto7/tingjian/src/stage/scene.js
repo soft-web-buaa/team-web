@@ -211,13 +211,14 @@ function windowize(mat, { detail = false } = {}) {
     sh.uniforms.uNight = U.uNight;
     sh.uniforms.uLit = U.uLit;
     sh.uniforms.uWin = mat.userData.win;
+    sh.uniforms.uCope = COPE;
     sh.uniforms.uSnow = snowU;
     sh.uniforms.uWallT = TEX.wall; sh.uniforms.uRoofT = TEX.roof;
     sh.uniforms.uWallOn = TEX.wallOn; sh.uniforms.uRoofOn = TEX.roofOn;
     sh.uniforms.uFT = FIELD.tex; sh.uniforms.uFE = FIELD.ext; sh.uniforms.uFK = FIELD.k; sh.uniforms.uFC = FIELD.col; sh.uniforms.uFG = FIELD.gain; sh.uniforms.uFN = FIELD.now; sh.uniforms.uFI = FIELD.iso;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aFac; varying vec4 vFac; varying vec3 vLoc; varying vec3 vGN; varying vec2 vFW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position; vGN = normal; vFac = aFac; vFW = (modelMatrix * vec4(position, 1.0)).xz;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aFac; attribute vec3 aGrow; uniform float uCope; varying vec4 vFac; varying vec3 vLoc; varying vec3 vGN; varying vec2 vFW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position; vGN = normal; vFac = aFac; vFW = (modelMatrix * vec4(position, 1.0)).xz;\ntransformed += aGrow * uCope * smoothstep(700.0, 2200.0, distance(cameraPosition, (modelMatrix * vec4(position, 1.0)).xyz));');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         ${detail ? '#define KS_DETAIL\n        uniform float uDetail;' : ''}
@@ -910,6 +911,7 @@ function dress(g0, wall, roof, fac) {
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('aFac', new THREE.BufferAttribute(f, 4));
+  g.setAttribute('aGrow', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * 2), 2));
   return g;
 }
@@ -1164,6 +1166,21 @@ export const KIT = {
   tank: { w: 3.4, h: 2.8 }, ac: { w: 2.2, h: 1.3, d: 1.4 },   // 屋顶设备：水箱一只、外机二到四台
   stair: { w: 5.5, l: 7.5, h: 3.2 },                          // 楼梯间：屋面上一间小房（再乘 EX/1.6），压顶同色
 };
+// 压顶按距离夸大（2026-11-29 试）：首页约 1 像素 / 米，0.22 米的压顶看不见。压顶的顶点带 aGrow（拉满时的位移，米），
+// 着色器按机位距离把它从 0 推到 1（700 米以内是真实尺寸，2200 米以外拉满）：外沿往外 0.7、顶面往上 0.9，首页看是约 1.5 米一道亮边。?cope=real 关掉
+export const COPE = { value: typeof location !== 'undefined' && new URLSearchParams(location.search).get('cope') === 'real' ? 0 : 1 };
+const COPE_GROW = { out: 0.7, up: 0.9 };
+function growCoping(g, ring, top) {
+  const p = g.attributes.position, gr = g.attributes.aGrow.array, far = offsetRing(ring, 1);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    let best = 0.05, k = -1;
+    for (let j = 0; j < ring.length; j++) { const d = Math.hypot(ring[j][0] - x, -ring[j][1] - z); if (d < best) { best = d; k = j; } }   // 环上 [a, b] 在世界里是 (a, -b)
+    if (k >= 0) { gr[i * 3] = (far[k][0] - ring[k][0]) * COPE_GROW.out; gr[i * 3 + 2] = -(far[k][1] - ring[k][1]) * COPE_GROW.out; }
+    if (p.getY(i) > top - 1e-3) gr[i * 3 + 1] = COPE_GROW.up;
+  }
+  return g;
+}
 const hrand = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 /** 一栋楼的全部卡片。返回几何的数组（同一区块里合并成一个网格）。 */
 // 屋面的颜色：真实的屋顶不会家家一张奶油纸。平屋顶多是浅灰的防水层，也有深灰的、旧的、偏暖的；坡屋顶（五十年代那批）是灰瓦。
@@ -1233,7 +1250,8 @@ function kitParts(b, pts, H, pTop, wall, fc, seed, key) {
   out.push(dress(slab(offsetRing(pts, K.plinth.out), 0, Math.min(fc.floor * 0.6, K.plinth.h)), wall.clone().lerp(STONE, 0.45), wall.clone().lerp(STONE, 0.35), F));
   const inn = offsetRing(pts, -K.coping.in);
   const cop = DISC_PAL && DISC_PAL.line ? new THREE.Color(DISC_PAL.line).multiplyScalar(0.92) : CANOPY;
-  if (Math.abs(ringArea(inn)) > 20) out.push(dress(slab(offsetRing(pts, K.coping.out), pTop, pTop + K.coping.h, { holes: [inn.slice().reverse()] }), cop, cop, F));
+  const cOut = offsetRing(pts, K.coping.out);
+  if (Math.abs(ringArea(inn)) > 20) out.push(growCoping(dress(slab(cOut, pTop, pTop + K.coping.h, { holes: [inn.slice().reverse()] }), cop, cop, F), cOut, pTop + K.coping.h));
   const q = obb(b.o);
   if (q.L < 14 || q.W < 9) return out;
   const ax = [Math.sin(q.rotY), Math.cos(q.rotY)], px = [Math.cos(q.rotY), -Math.sin(q.rotY)];
@@ -1275,7 +1293,8 @@ function detailParts(b, pts, H, wall, roof, fc, seed, thin) {
   if (!thin && b.rf !== 'hipped') {
     // 女儿墙压顶：一道比墙浅的细边
     const inner = offsetRing(pts, -0.65), top = H + 1.1 * (EX / 1.6);
-    if (Math.abs(ringArea(inner)) > 20) out.push(dress(slab(offsetRing(pts, 0.12), top, top + 0.22, { holes: [inner.slice().reverse()] }), CANOPY, CANOPY, F));
+    const cOut = offsetRing(pts, 0.12);
+    if (Math.abs(ringArea(inner)) > 20) out.push(growCoping(dress(slab(cOut, top, top + 0.22, { holes: [inner.slice().reverse()] }), CANOPY, CANOPY, F), cOut, top + 0.22));
     // 屋顶设备：几台空调外机、一只水箱
     const q = obb(b.o), ax = [Math.sin(q.rotY), Math.cos(q.rotY)], px = [Math.cos(q.rotY), -Math.sin(q.rotY)];
     const spots = [[-0.3, -0.22], [-0.18, 0.2], [0.26, -0.18], [0.34, 0.16]];
