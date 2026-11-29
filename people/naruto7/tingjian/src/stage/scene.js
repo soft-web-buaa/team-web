@@ -23,6 +23,13 @@ export const EX = 1.6;                       // 竖向放大（楼高是作者�
 export const BASE_TOP = 6, TILE_TOP = 10;    // 校园底座、区块地块的顶面高度（米）
 export const RIN = 775, ROUT = 935, RP = 965; // 刻纹带内外半径、盘半径（米）
 export const LABEL_R = RIN - 40;
+// 唱机就是钟（组长 2026-11-29 定 A）：唱片外面露出来的那圈金属盘沿刻着一天，正北一盏示波黄的灯，灯下那一格就是此刻。BZ = 盘沿露出来的宽度（米）
+export const BZ = 84, PR = RP + BZ;
+// 灯在正北偏东 8°：首页镜头里正北那一格刚好挨着左上角的站名，挪开一点
+// ?hand=line：B 的样品——盘沿不转，一根细黄线从标签边横过刻纹指到钟点（像年轮的时针），给组长比
+export const LAMP_PSI = 0.14;
+export const PLATE_SPAN = 0.62;   // 盘心标签北边空出来的那一段（弧度），放钟点牌（setPlate）
+export const HAND = typeof location !== 'undefined' && new URLSearchParams(location.search).get('hand') === 'line';
 export const WAVE_FS = 8000, WAVE_W = 1024, WAVE_H = 80;
 export const TAU = Math.PI * 2;
 export const COL = { paper: '#F2F4F3', alu: '#D3D7DA', lathe: '#515C6A', ink: '#24304A', scope: '#E6BE3A' };
@@ -53,7 +60,7 @@ const heroObj = new Map();            // placeId → { group, pivot, base, size,
 const pickables = [];
 let waveTex = null, inscTex = null, inscCanvas = null;
 let platterMat = null, grooveTex = null, carriage = null, needleTip = null, ripples = [];
-let arm = null, contact = null, rim = null, lip = null;
+let arm = null, contact = null, rim = null, lip = null, dial = null, hand = null, lampPool = null;
 let pmrem = null;
 let composer = null, gtao = null, bloom = null, tiltH = null, tiltV = null, sun = null, hemi = null, labelMat = null;
 const U = { uNight: { value: 0 }, uLit: { value: 0 } };
@@ -708,36 +715,108 @@ function buildPlatter() {
   top.name = 'platter';
   scene.add(top);
   scene.add(buildLabel());
+  buildPlate();
   // 唱片的边：薄薄一圈黑漆
   const lacquer = new THREE.MeshPhysicalMaterial({ color: '#050506', metalness: 0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 });
   const edge = new THREE.Mesh(new THREE.CylinderGeometry(RP, RP, 6, 256, 1, true), lacquer);
   edge.position.y = -3;
   scene.add(edge);
-  // 唱片下面的转盘：车削铝，侧面一圈频闪点（跟着盘转）。120 个点、一圈 2 秒——60 帧时每帧正好走一个点，转速对了它看上去不动
-  const sc = document.createElement('canvas');
-  sc.width = 4096; sc.height = 64;
-  const sg = sc.getContext('2d');
-  sg.fillStyle = '#C9CDD1'; sg.fillRect(0, 0, sc.width, sc.height);
-  sg.fillStyle = '#15171B';
-  for (let i = 0; i < 120; i++) sg.fillRect((i + 0.25) * (sc.width / 120), 18, (sc.width / 120) * 0.5, 28);
-  sg.fillRect(0, 54, sc.width, 2);
-  sg.fillRect(0, 8, sc.width, 1);
-  const stex = new THREE.CanvasTexture(sc);
-  stex.colorSpace = THREE.SRGBColorSpace;
-  stex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const metal = new THREE.MeshStandardMaterial({ color: '#FFFFFF', map: stex, metalness: 0.9, roughness: 0.26 });
-  const PR = RP + 22;
-  rim = new THREE.Mesh(new THREE.CylinderGeometry(PR, PR - 8, 34, 256, 1, true), metal);
+  // 唱片下面的转盘：车削铝。顶面露出来的那圈宽边是钟面（paintBezel），侧面一圈刻度和它对齐；两样装在 dial 里一起转（stage.js 的 stepDial）
+  const tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+  dial = new THREE.Group();
+  scene.add(dial);
+  rim = new THREE.Mesh(new THREE.CylinderGeometry(PR, PR - 8, 34, 256, 1, true), new THREE.MeshStandardMaterial({ color: '#FFFFFF', map: tex(paintRimSide()), metalness: 0.9, roughness: 0.26 }));
   rim.position.y = -6 - 17;
-  scene.add(rim);
-  lip = new THREE.Mesh(new THREE.RingGeometry(RP, PR, 256, 1), new THREE.MeshStandardMaterial({ color: '#D9DDE1', metalness: 1, roughness: 0.18 }));
+  dial.add(rim);
+  lip = new THREE.Mesh(polarRing(RP, PR, 512), new THREE.MeshStandardMaterial({ color: '#D9DDE1', map: tex(paintBezel()), metalness: 0.62, roughness: 0.34 }));   // 缎面：镜面铝只映出四周的暗，刻字就看不见了
   lip.rotation.x = -Math.PI / 2;
   lip.position.y = -6;
-  scene.add(lip);
+  dial.add(lip);
+  if (HAND) buildHand(); else buildLamp();
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(RP - 120, RP - 110, 22, 128), new THREE.MeshStandardMaterial({ color: '#0C0D10', metalness: 0.6, roughness: 0.5 }));
   collar.position.y = -51;
   scene.add(collar);
   buildPlinth();
+}
+
+/** 一圈平环，uv 换成极坐标：u 沿圆周走（psi = psi0 + u·dpsi，psi 从正北顺时针），v 从内沿到外沿。贴一张长条图就是一圈刻度。 */
+function polarRing(r0, r1, seg, psi0 = 0, dpsi = TAU) {
+  const g = new THREE.RingGeometry(r0, r1, seg, 1, Math.PI / 2 - psi0 - dpsi, dpsi), uv = g.attributes.uv;
+  for (let j = 0; j <= 1; j++) for (let i = 0; i <= seg; i++) uv.setXY(j * (seg + 1) + i, 1 - i / seg, j);
+  return g;
+}
+/** 盘沿顶面的钟面，展开成长条：横着是一圈（钟点 h 在 x = h/24·宽），竖着是外沿（上）到内沿（下）。
+ *  十二地支各管两小时，字摆在时辰正中（子在零点）；时辰交界的单数整点一道长刻，双数整点一道短刻，每 15 分钟一个点。拉丝铝上填黑漆，字头朝外 */
+function paintBezel() {
+  const W = 8192, H = 256, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d'), ky = H / BZ, kx = (r) => W / (TAU * r), Y = (r) => H - (r - RP) * ky;
+  const each = (x, f) => { for (const o of [-W, 0, W]) f(x + o); };   // 接缝两边都画一次
+  g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < H; i += 2) { g.fillStyle = `rgba(0,0,0,${0.02 + 0.04 * Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1)})`; g.fillRect(0, i, W, 1); }   // 车削的同心细纹
+  g.fillStyle = '#1C2027';
+  for (const r of [RP + 5, PR - 2]) g.fillRect(0, Y(r + 0.5), W, ky);
+  for (let q = 0; q < 96; q++) {
+    const x = (q / 96) * W, r = PR - 13;
+    if (q % 4) { each(x, (x) => { g.beginPath(); g.ellipse(x, Y(r), 2.6 * kx(r), 2.6 * ky, 0, 0, TAU); g.fill(); }); continue; }
+    const r0 = (q / 4) % 2 ? PR - 27 : PR - 19;   // 单数整点是时辰的交界：长刻
+    each(x, (x) => g.fillRect(x - 1.6 * kx(PR), Y(PR - 4), 3.2 * kx(PR), (PR - 4 - r0) * ky));
+  }
+  const rg = RP + 31, size = 44 * ky;
+  g.font = `${size}px "Zhuque", "Noto Serif CJK SC", "STFangsong", "FangSong", serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#1C2027'; g.lineWidth = 1.4 * ky;   // 仿宋笔画细，远看会断：描一道边加粗
+  [...'子丑寅卯辰巳午未申酉戌亥'].forEach((ch, i) => each(((i * 2) / 24) * W, (x) => { g.save(); g.translate(x, Y(rg)); g.scale(kx(rg) / ky, 1); g.fillText(ch, 0, 0); g.strokeText(ch, 0, 0); g.restore(); }));
+  return c;
+}
+/** 转盘侧面：和钟面对齐的 96 个刻度点、整点一道竖刻（侧面的 uv 从正南起逆时针：钟点 h 在 u = 0.5 − h/24）。 */
+function paintRimSide() {
+  const W = 4096, c = document.createElement('canvas');
+  c.width = W; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#C9CDD1'; g.fillRect(0, 0, W, 64);
+  g.fillStyle = '#15171B';
+  for (let q = 0; q < 96; q++) { const x = ((((0.5 - q / 96) % 1) + 1) % 1) * W; for (const o of [-W, 0, W]) { if (q % 4) g.fillRect(x + o - 4, 26, 8, 12); else g.fillRect(x + o - 4, 14, 8, 36); } }
+  g.fillRect(0, 54, W, 2);
+  g.fillRect(0, 8, W, 1);
+  return c;
+}
+/** 那盏灯（A）：立在盘的北边——首页的镜头里唱机前沿出了画，只有北边那一段盘沿看得见，正北也正好是表盘十二点的位置。
+ *  一根石墨小柱，灯头探到盘沿上方，示波黄的灯罩朝着盘心；灯下那一小段盘沿被照亮（lampPool，不跟盘转），那一格就是此刻 */
+function buildLamp() {
+  const g = new THREE.Group(), graph = new THREE.MeshStandardMaterial({ color: '#17191D', metalness: 0.6, roughness: 0.42 }), z0 = -(PR + 40);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(15, 17, 74, 32), graph);
+  post.position.set(0, -62 + 37, z0);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(24, 13, 62), graph);
+  head.position.set(0, 14, z0 + 22);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(6.5, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(COL.scope).multiplyScalar(3.2), toneMapped: false }));
+  lens.position.set(0, 12, z0 + 53.2);
+  lens.rotation.x = 0.55;   // 斜着朝下照
+  g.add(post, head, lens);
+  g.rotation.y = -LAMP_PSI;
+  scene.add(g);
+  lampPool = new THREE.Mesh(polarRing(RP + 1, PR - 0.5, 96, LAMP_PSI - 0.22, 0.44), new THREE.ShaderMaterial({
+    uniforms: { uK: { value: 0.6 }, uC: { value: new THREE.Color(COL.scope) } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uK; uniform vec3 uC; varying vec2 vUv;
+      void main() {
+        float a = (vUv.x - 0.5) * 0.44, core = exp(-pow(a / 0.016, 2.0)), spill = exp(-pow(a / 0.07, 2.0));
+        float edge = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
+        gl_FragColor = vec4(uC * uK * (0.55 * spill + 0.9 * core) * edge, 1.0);
+      }`,
+  }));
+  lampPool.rotation.x = -Math.PI / 2;
+  lampPool.position.y = -5.6;
+  scene.add(lampPool);
+}
+/** B 的样品：一根细黄线从标签边横过刻纹带，一直指到盘沿上的钟点（不跟盘转，stage.js 每帧把它转到钟点上）。 */
+function buildHand() {
+  hand = new THREE.Group();
+  const yel = new THREE.MeshBasicMaterial({ color: new THREE.Color(COL.scope).multiplyScalar(1.8), toneMapped: false });
+  const bar = (r0, r1, y, w) => new THREE.Mesh(new THREE.PlaneGeometry(w, r1 - r0).rotateX(-Math.PI / 2).translate(0, y, -(r0 + r1) / 2), yel);
+  const dot = (r, y, s) => { const m = new THREE.Mesh(new THREE.CircleGeometry(s, 24).rotateX(-Math.PI / 2), yel); m.position.set(0, y, -r); return m; };
+  hand.add(bar(LABEL_R + 8, RP, 0.9, 4), bar(RP, PR - 6, -5.4, 4), dot(LABEL_R + 8, 0.95, 6), dot(PR - 13, -5.3, 7));
+  scene.add(hand);
 }
 
 // —— 机座：一块圆角方的阳极氧化石墨铝，拉丝顶面、抛光倒角；四只脚。唱片机该有的体量 ——
@@ -810,6 +889,33 @@ function buildPlinth() {
 
 /** 盘心标签：石墨蓝的纸面，外沿一圈仿宋印字，像唱片中间那张标签。校园模型就摆在它上面。 */
 let labelPaint = null;
+// —— 钟点牌：盘心标签北边那一段（外圈印字在这里空出来），示波黄的字写着这张盘是哪个钟点的，和北边那盏灯对着。换盘时换字（stage.js 的 swapDisc）——
+let hourPlate = null;
+function buildPlate() {
+  const c = document.createElement('canvas');
+  c.width = 2048; c.height = 192;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  hourPlate = new THREE.Mesh(polarRing(LABEL_R - 58, LABEL_R - 6, 96, -PLATE_SPAN / 2, PLATE_SPAN), new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.2, transparent: true, depthWrite: false, roughness: 0.62, metalness: 0 }));
+  hourPlate.rotation.x = -Math.PI / 2;
+  hourPlate.position.y = 0.6;
+  hourPlate.userData = { c, tex };
+  scene.add(hourPlate);
+}
+function setPlate(text) {
+  const { c, tex } = hourPlate.userData, g = c.getContext('2d'), W = c.width, H = c.height;
+  const ky = H / 52, kx = W / (PLATE_SPAN * (LABEL_R - 32)), size = 30, gap = size * 1.3, chars = [...text], x0 = (-gap * (chars.length - 1)) / 2;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.translate(W / 2, H / 2);
+  g.scale(kx / ky, 1);   // 之后横竖都按 ky 像素/米：字沿着弧排，不被拉宽
+  g.font = `${size * ky}px "Zhuque", "Noto Serif CJK SC", "STFangsong", "FangSong", serif`;
+  g.fillStyle = COL.scope;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  chars.forEach((ch, i) => g.fillText(ch, (x0 + gap * i) * ky, 0));
+  tex.needsUpdate = true;
+}
 /** 在盘心标签的内圈加盖一行字（沿圆周，示波黄）：第一位落款的人和日子。只盖一次，刷新后由馆藏数据决定还在不在。 */
 function stampLabel(text) {
   if (!labelPaint) return;
@@ -844,9 +950,9 @@ function buildLabel() {
   g.fillStyle = COL.paper;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const chars = [...text], step = (Math.PI * 2) / chars.length;
+  const chars = [...text], step = (Math.PI * 2 - PLATE_SPAN) / chars.length;   // 北边空出一段给钟点牌
   chars.forEach((ch, i) => {
-    const a = -Math.PI / 2 + step * (i + 0.5);
+    const a = -Math.PI / 2 + PLATE_SPAN / 2 + step * (i + 0.5);
     g.save();
     g.rotate(a);
     g.translate(r, 0);
@@ -2023,7 +2129,8 @@ function buildCarriage() {
   add(base, new THREE.CylinderGeometry(118, 118, 4, 96), chrome, 0, 18);
   add(base, new THREE.CylinderGeometry(52, 60, ARM.h - 26 - PLINTH.top, 64), black, 0, (ARM.h - 26 - PLINTH.top) / 2 + 18);
   // 搁臂架 + 升降杆
-  const restAng = yaw0 + 0.62, rest = new THREE.Vector3(Math.cos(restAng) * 330, 0, -Math.sin(restAng) * 330);
+  // 搁臂架在盘外：唱臂往外摆 0.34 弧度，针尖出了盘沿（盘沿加宽成钟面以后，原来 +0.62 那一侧的架子落在盘沿上，摆过去针尖会扫到盘心）
+  const restAng = yaw0 - 0.34, rest = new THREE.Vector3(Math.cos(restAng) * 330, 0, -Math.sin(restAng) * 330);
   add(base, new THREE.CylinderGeometry(9, 12, ARM.h - PLINTH.top + 6, 24), satin, rest.x, (ARM.h - PLINTH.top + 6) / 2, rest.z);
   add(base, new THREE.BoxGeometry(46, 8, 24), rubber, rest.x, ARM.h - PLINTH.top + 6, rest.z).rotation.y = restAng;
   const lever = add(base, new THREE.BoxGeometry(80, 6, 14), chrome, -70, 30, 120);
@@ -2036,7 +2143,7 @@ function buildCarriage() {
   yawG.rotation.y = yaw0;
   yawG.add(pitchG);
   scene.add(yawG);
-  ARM.yaw = yawG; ARM.pitch = pitchG; ARM.yaw0 = yaw0;
+  ARM.yaw = yawG; ARM.pitch = pitchG; ARM.yaw0 = yaw0; ARM.rest = restAng;
   // 万向环
   const gimbal = add(pitchG, new THREE.TorusGeometry(46, 7, 16, 64), chrome);
   gimbal.rotation.x = Math.PI / 2;
@@ -2144,7 +2251,7 @@ export async function build(canvas, campusData, { tier: tn = 'mid', pause = asyn
   buildComposer(t);
   return {
     THREE, scene, camera, renderer, composer, gtao, bloom, tiltH, tiltV, sun, hemi, pmrem, labelMat, platterMat, grooveTex, waveTex, inscTex, inscCanvas,
-    zoneObj, pinObj, heroObj, pickables, ripples, nightMats, forest, seasonal, snowU, U, rim, lip, arm, contact, needleTip, ARM, STUDIO, PLINTH,
-    armTo, studioEnv, paintBackdrop, get powerLed() { return powerLed; }, get shadowDisc() { return shadowDisc; }, campus,
+    zoneObj, pinObj, heroObj, pickables, ripples, nightMats, forest, seasonal, snowU, U, rim, lip, dial, hand, lampPool, arm, contact, needleTip, ARM, STUDIO, PLINTH,
+    armTo, setPlate, plateFade: (k) => { hourPlate.material.opacity = k; }, get hourPlate() { return hourPlate; }, studioEnv, paintBackdrop, get powerLed() { return powerLed; }, get shadowDisc() { return shadowDisc; }, campus,
   };
 }

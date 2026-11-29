@@ -136,10 +136,16 @@ export function cnHour(h) {
 
 // —— 全站的钟 ——
 // source：'now' 此刻 / 'pick' 用户选的钟点（年轮的时针、一天里的某一刻）/ 'clip' 正在放的那张盘录下的钟点
-const nowHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+const realHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
 const hq = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('h') : null;   // 没写 ?h= 时是 null，Number(null) 是 0，不能直接转
 const fixed = hq == null || hq.trim() === '' ? NaN : Number(hq);
 const FIXED = Number.isFinite(fixed) && fixed >= 0 && fixed < 24 ? fixed : null;
+// ?from=18:59（或 18.98）：从这个钟点起按真实的快慢往下走，演示和走查时一两分钟就能看到一次整点换盘（?h= 是把钟定住不走）
+const fromQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('from') : null;
+const fromH = fromQ == null ? NaN : fromQ.includes(':') ? (([a, b]) => a + b / 60)(fromQ.split(':').map(Number)) : Number(fromQ);
+const FROM = Number.isFinite(fromH) && fromH >= 0 && fromH < 24;
+const OFF = FROM ? fromH - realHour() : 0;
+const nowHour = () => wrap(realHour() + OFF);
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const clock = reactive({
@@ -208,5 +214,5 @@ if (typeof window !== 'undefined') {
     if (clock.fixed) return;
     clock.now = nowHour();
     if (clock.source === 'now' && !anim) { clock.target = clock.now; clock.shown = clock.now; }
-  }, 20000);
+  }, FROM ? 1000 : 20000);
 }

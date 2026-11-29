@@ -101,6 +101,44 @@ await until(p, () => window.__radio && window.__radio.phase === 'play' && window
 }
 t('天色是 18:24 的（纸不是白天的颜色）', css0 && css0.trim() !== 'rgb(247 247 244)');
 
+// —— 1b. 唱机就是钟：盘沿的地支钟、换盘（换盘键、拨盘沿、整点自己换）——
+console.log('— 1b. 唱机就是钟、换盘');
+{
+  const st = () => p.evaluate(() => ({ disc: window.__radio.disc, at: window.__radio.at, sw: window.__radio.swapping, hour: window.__radio.hour, phase: window.__radio.phase, plate: window.__stage.plate, dial: window.__stage.dialHour }));
+  await go(p, '?h=18.40#/');   // 和上一段只差 #/ 的话浏览器不重新加载，电台还在放、盘沿跟着唱片转；多写个 0 让它整页重来
+  await until(p, () => window.__stage.frames > 30 && !window.__stage.flying && !window.__stage.playing, null, 60000);   // 镜头停稳、盘停下，盘沿转回灯下那一格
+  await sleep(3000);
+  let s = await st();
+  t(`盘沿：灯下那一格是此刻（18.4 时），钟点牌是十八时（${s.dial.toFixed(2)} 时、牌 ${s.plate}）`, Math.abs(s.dial - 18.4) < 0.05 && s.plate === 18 && s.disc === 18);
+  t('首页写着换盘的两种办法', (await text(p, '.paper .swap')).includes('换到十九时') && (await text(p, '.paper .swap')).includes('地支'));
+  // 拨盘沿：从西北那段盘沿往逆时针拨四分之一时辰左右，灯下变成十七时，松手就换十七时那张
+  const pts = await p.evaluate(() => [-0.5, -0.45, -0.4, -0.35, -0.3, -0.25].map((d) => window.__stage.rimScreen(d, 1010)));
+  await p.mouse.move(pts[0].x, pts[0].y); await p.mouse.down();
+  for (const q of pts.slice(1)) { await p.mouse.move(q.x, q.y, { steps: 4 }); await sleep(80); }
+  const tag = await text(p, '.tag.is-dial');
+  await p.mouse.up();
+  t(`拨盘沿：手底下的小签写着拨到的钟点和「松手换这一张」（${tag}）`, tag.includes('十七时·酉时') && tag.includes('松手换这一张'));
+  await until(p, () => window.__radio.disc === 17 && !window.__radio.swapping && window.__stage.plate === 17, null, 30000);
+  s = await st();
+  t('拨盘沿：松手换成十七时那张，钟点牌换字，首页写「换到」', s.at === 17 && s.plate === 17 && (await text(p, '.paper')).includes('学院路 · 换到'));
+  // 回到此刻：又跟着此刻走，盘换回十八时
+  await p.evaluate(() => [...document.querySelectorAll('.paper .swap button')].find((b) => b.textContent.includes('回到此刻'))?.click());
+  await until(p, () => window.__radio.at == null && window.__radio.disc === 18 && !window.__radio.swapping && window.__stage.plate === 18, null, 30000);
+  t('回到此刻：盘换回十八时', (await st()).plate === 18);
+  // 换盘键：换到下一个整点，播放条写着在换盘；换完放十九点前后的
+  await p.evaluate(() => [...document.querySelectorAll('.paper .swap button')].find((b) => b.textContent.includes('换到'))?.click());
+  await until(p, () => window.__radio.swapping, null, 5000);
+  t('换盘键：正在换盘，播放条写着「换盘」', (await text(p, '.deck')).includes('换盘') && (await st()).disc === 19);
+  await until(p, () => !window.__radio.swapping && window.__radio.phase === 'play', null, 40000);
+  s = await st();
+  const dh = Math.abs(s.hour - 19) % 24;
+  t('换盘键：换完钟点牌是十九时，电台放十九点前后 45 分钟里录的', s.plate === 19 && s.at === 19 && Math.min(dh, 24 - dh) <= 0.75);
+  // 整点自己换：?from=18.995 从 18:59:42 起走，过了整点自己换成十九时
+  await go(p, '?from=18.995#/');
+  const auto = await until(p, () => window.__radio.disc === 19 && !window.__radio.swapping && window.__stage.plate === 19, null, 50000);
+  t('整点自己换：过了七点，盘自己换成十九时', auto && (await st()).at == null);
+}
+
 // —— 2. 留声机 → 进一栋楼 → 楼被提起来 ——
 console.log('— 2. 留声机 → 进一栋楼 → 楼被提起来');
 await go(p, '?h=10#/');

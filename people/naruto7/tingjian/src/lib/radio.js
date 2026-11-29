@@ -5,16 +5,18 @@
 // 让开：用户自己放了别的（列表、那一晚、合辑、随手放）或者开始刻，电台就关掉；离开首页时放完手上这张就不再接下一张，回到首页接着放。
 import { reactive, watch } from 'vue';
 import { L, play, isPublic } from './library.js';
-import { clock } from './clock.js';
+import { clock, goHour, backToNow, cnHour } from './clock.js';
 import { Q, stopQueue } from './albums.js';
 import * as stage from '../stage/stage.js';
 
 export const WIN = 0.75, GAP = 6000;
 // phase：play 正在放一张 / gap 两张之间歇着 / idle 没在排（停了、离开首页、或这个钟点是空的）
-export const R = reactive({ on: false, paused: false, held: false, quiet: false, id: null, hour: null, phase: 'idle' });
+// disc：盘心钟点牌上现在是哪个整点；at：用户自己换到的整点（null = 跟着此刻）；swapping：正在换盘
+export const R = reactive({ on: false, paused: false, held: false, quiet: false, id: null, hour: null, phase: 'idle', disc: Math.floor(clock.now), at: null, swapping: false });
 const heard = new Set();
-let timer = 0, seq = 0;
-const near = (e) => { const x = Math.abs(e.hour - clock.now) % 24; return Math.min(x, 24 - x); };
+let timer = 0, seq = 0, swapT = 0;
+const tuned = () => (R.at ?? clock.now);   // 电台调在哪个钟点：自己换过盘就是那个整点，不然跟着此刻
+const near = (e) => { const x = Math.abs(e.hour - tuned()) % 24; return Math.min(x, 24 - x); };
 const rank = (e) => (e.tier === 'real' ? 0 : e.tier === 'archival' ? 1 : 2);
 /** 此刻前后 45 分钟里能放的。 */
 export const pool = () => L.entries.filter((e) => e.hour != null && isPublic(e) && !e.locked && near(e) <= WIN);
@@ -85,5 +87,36 @@ export function holdRadio(v) {
   R.held = !!v;
   if (!R.held && R.on && !R.paused && R.phase === 'idle') { clearTimeout(timer); timer = setTimeout(step, 1200); }
 }
+// —— 换盘（组长 2026-11-29）：整点自己换一张（等手上那张放完）；也可以自己换：换盘键换到下一个整点，拨盘沿拨到哪个整点就换哪张。
+//    自己换的时候全站的天色跟着拨过去，电台开起来放那个钟点的；换回此刻所在的整点、或者按「回到此刻」，就又跟着此刻走 ——
+async function swapTo(h, { manual = false } = {}) {
+  h = ((Math.round(h) % 24) + 24) % 24;
+  clearTimeout(timer); clearTimeout(swapT);
+  const my = ++seq;
+  if (manual) {
+    R.on = true; R.paused = false; R.id = null;
+    if (h === Math.floor(clock.now)) { R.at = null; backToNow(2400); }
+    else { R.at = h; goHour(h, { source: 'pick', label: `换盘 · ${cnHour(h)}`, dur: 4800 }); }
+  }
+  R.swapping = true; R.disc = h; R.phase = 'idle'; R.quiet = false;
+  await stage.swapDisc(h);
+  R.swapping = false;
+  if (my !== seq) return;
+  if (R.at == null && Math.floor(clock.now) !== R.disc) { trySwap(); return; }   // 换的这几秒里又过了整点
+  step();
+}
+export const swapNext = () => swapTo(R.disc + 1, { manual: true });
+/** 整点到了：手上有一张在放（或者正在刻）就等它完，再换。 */
+function trySwap() {
+  clearTimeout(swapT);
+  if (R.at != null || R.swapping) return;
+  const h = Math.floor(clock.now);
+  if (h === R.disc) return;
+  if (!stage.isBuilt() || stage.cutting() || stage.playing()) { swapT = setTimeout(trySwap, 1000); return; }
+  swapTo(h);
+}
+watch(() => Math.floor(clock.now), trySwap);
+watch(() => clock.source, (s) => { if (s === 'now' && R.at != null) { R.at = null; if (!R.swapping && Math.floor(clock.now) !== R.disc && !stage.cutting()) swapTo(Math.floor(clock.now)); } });
+stage.on('dial', (h) => swapTo(h, { manual: true }));
 watch(() => L.playing && L.playing.id, (id) => { if (R.on && id && id !== R.id) stopRadio(); });
 if (typeof window !== 'undefined') window.__radio = R;

@@ -9,6 +9,7 @@ import { wavePath } from '../lib/wave.js';
 import * as stage from '../stage/stage.js';
 import DiscMini from './DiscMini.vue';
 import { R, toggleRadio } from '../lib/radio.js';
+import { cnHour } from '../lib/clock.js';
 
 const router = useRouter();
 const { pos, playing } = usePlayhead();
@@ -16,7 +17,7 @@ const e = computed(() => L.playing);
 const d = computed(() => (ui.clip ? wavePath(ui.clip.env, ui.clip.seconds, 150, 18) : ''));
 const p = computed(() => (ui.clip ? Math.min(1, pos.value / ui.clip.seconds) : 0));
 // 电台开着时这颗钮管电台：两张之间歇着的时候也算「在放」
-const live = computed(() => playing.value || (R.on && !R.paused && R.phase !== 'idle'));
+const live = computed(() => playing.value || (R.on && !R.paused && (R.phase !== 'idle' || R.swapping)));
 function press() { if (R.on) toggleRadio(); else stage.toggle(); }
 function go() { if (e.value && e.value.placeId) router.push(`/place/${e.value.placeId}`); }
 </script>
@@ -29,7 +30,7 @@ function go() { if (e.value && e.value.placeId) router.push(`/place/${e.value.pl
     </button>
     <DiscMini :e="e" :size="34" />
     <div class="txt">
-      <span v-if="R.on" class="k"><i aria-hidden="true"></i>此刻电台{{ R.paused ? ' · 停着' : R.phase === 'gap' ? ' · 下一张马上来' : '' }}</span>
+      <span v-if="R.on" class="k"><i aria-hidden="true"></i>{{ R.at != null ? `电台 · ${cnHour(R.at)}` : '此刻电台' }}{{ R.swapping ? ' · 换盘' : R.paused ? ' · 停着' : R.phase === 'gap' ? ' · 下一张马上来' : '' }}</span>
       <button type="button" class="link t" style="text-decoration: none" @click="go">{{ title(e) }}</button>
       <span class="m">{{ [e.place, whenText(e), byline(e)].filter(Boolean).join(' · ') }}</span>
     </div>

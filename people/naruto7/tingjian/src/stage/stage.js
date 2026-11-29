@@ -4,12 +4,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { build, setTier, tier as tierNow, TIERS, RIN, ROUT, RP, TILE_TOP, LABEL_R, TAU, COL, WAVE_FS, WAVE_W, WAVE_H, EX } from './scene.js';
+import { build, setTier, tier as tierNow, TIERS, RIN, ROUT, RP, PR, LAMP_PSI, TILE_TOP, LABEL_R, TAU, COL, WAVE_FS, WAVE_W, WAVE_H, EX } from './scene.js';
 import { cutWhole, GrooveCutter, TURN, TEX_W, BANDS, R0, R1, PITCH, MAX_SEC } from '../kesheng/web/groove.js';
 import { semesterBands, bandLayout, bandAt } from '../kesheng/web/plan3d/bands.js';
 import { rigFor } from '../kesheng/web/plan3d/light-rig.js';
 import { SCENERY, crownPick, seasonOf } from '../kesheng/web/plan3d/model.js';
-import { clock, toHex, tokensAt } from '../lib/clock.js';
+import { clock, toHex, tokensAt, wrap, cnHour } from '../lib/clock.js';
 import * as audio from '../lib/audio.js';
 import { paintGround, paintMedal, medalSpec } from './ground.js';
 import { createDataFx } from './datafx.js';
@@ -375,6 +375,7 @@ function envelope(pcm, fs) {
 
 /** 放一张盘：取声 → 刻进外圈 → 交给搓盘。e 需要 id、seconds，以及 synth / url / pcm 之一；label 是死蜡上刻的字。 */
 export async function load(e, { autoplay = true, label = '' } = {}) {
+  endSwap();
   const snd = await audio.soundOf(e);
   const { pcm, fs } = snd;
   const tex = snd.tex || (snd.tex = cutWhole(pcm, fs).tex);
@@ -449,6 +450,7 @@ export const ended = () => !!(current && current.ended);
 
 // —— 刻：麦克风的声音一块一块刻进外圈，唱针跟着刻刀往里走 ——
 export function cutBegin(fs, label) {
+  endSwap();
   setMotor(false, true);
   cut = { cutter: new GrooveCutter(fs), n: 0, fs };
   if (!built) return;
@@ -736,6 +738,7 @@ function stepLight(now) {
   G.U.uLit.value = L.lit;
   for (const n of G.nightMats) n.mat.emissiveIntensity = L.night * n.k;
   G.labelMat.emissiveIntensity = 0.55 * L.night;
+  if (G.hourPlate) G.hourPlate.material.emissiveIntensity = 0.2 + 0.9 * L.night;
   const placeDim = S.mode === 'place' ? 0.62 : 1;
   u.uBright.value = L.plat * placeDim;
   G.zoneObj.forEach((o) => { o.poolMat.opacity = 0.75 * L.night; });   // 路灯下那一圈暖光：和冷的月光对着，灯下才像有灯
@@ -757,6 +760,7 @@ function stepLight(now) {
   // 唱盘顶面那圈金属边：平环像镜子，把月光整片反进镜头，峰值远超阈值，bloom 一放就是一团紫光。入夜压暗反射率、磨成缎面
   G.lip.material.color.set('#D9DDE1').multiplyScalar(1 - 0.6 * L.night);
   G.lip.material.roughness = 0.18 + 0.3 * L.night;
+  if (G.lampPool) G.lampPool.material.uniforms.uK.value = 0.65 + 0.75 * L.night;   // 那盏灯：白天淡淡一小片，入夜才显出光来
   const key = `${T.bg0.map(Math.round)}|${T.bg1.map(Math.round)}`;
   if (key !== bgKey) {
     bgKey = key;
@@ -827,11 +831,29 @@ function pick(ev) {
   if (u.zone) return { zone: u.zone };
   return null;
 }
+/** 拨盘沿时跟着手的那张小签：灯下现在是哪个整点、松手会不会换。 */
+function dialTagAt(ev) {
+  if (!dialTag) { dialTag = document.createElement('div'); dialTag.className = 'tag is-whisper is-dial'; labelsEl.appendChild(dialTag); }
+  const h = Math.round(dialHour()) % 24, go = h !== plateH && Math.abs(dialGrab.net) > TAU / 48, key = h + (go ? '+' : ''), r = canvas.getBoundingClientRect();
+  if (dialGrab.key !== key) { dialGrab.key = key; dialTag.innerHTML = `<span>${esc(plateText(h))}<i>${go ? '松手换这一张' : '还是这一张'}</i></span>`; }
+  dialTag.style.transform = `translate(${ev.clientX - r.left}px, ${ev.clientY - r.top + 28}px) translate(-50%, 0)`;
+}
 function wirePointer() {
   canvas.addEventListener('pointerdown', async (ev) => {
     down = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp };
     if (shot || S.mode === 'place') return;
     const pp = platterPoint(ev);
+    // 拨盘沿：按住唱盘最外面那圈钟拨，松手时灯下是哪个整点就换哪张（B 样品没有这个）。按住时盘停下，没换就接着放
+    if (pp && !G.hand && !sw && !cut && pp.rho > RP - 4 && pp.rho < PR + 18) {
+      ev.stopImmediatePropagation(); ev.preventDefault();
+      canvas.setPointerCapture(ev.pointerId);
+      canvas.classList.add('is-scratching');
+      dialSpin -= TAU * Math.round(dialSpin / TAU); dialDrag -= dialSpin; dialSpin = 0;   // 盘沿停在手底下：还没转回来的那段并进手拨的这段
+      dialGrab = { id: ev.pointerId, last: pp.psi, net: 0, key: '', resume: motorOn };
+      if (motorOn) setMotor(false, true);
+      dialTagAt(ev);
+      return;
+    }
     const onGroove = pp && pp.rho > RIN - 20 && pp.rho < ROUT + 20 && current && !pick(ev);
     if (!onGroove) return;
     ev.stopImmediatePropagation(); ev.preventDefault();
@@ -845,6 +867,16 @@ function wirePointer() {
     audio.post({ hold: { target: pos0, vel: 0, t: audio.context().currentTime } });
   }, { capture: true });
   canvas.addEventListener('pointermove', (ev) => {
+    if (dialGrab && ev.pointerId === dialGrab.id) {
+      const pp = platterPoint(ev);
+      if (!pp) return;
+      let d = pp.psi - dialGrab.last;
+      if (d > Math.PI) d -= TAU;
+      if (d < -Math.PI) d += TAU;
+      dialGrab.last = pp.psi; dialGrab.net += d; dialDrag -= d;   // 手顺时针拨，盘沿就顺时针转
+      dialTagAt(ev);
+      return;
+    }
     if (grab && ev.pointerId === grab.id) {
       const pp = platterPoint(ev);
       if (!pp) return;
@@ -863,6 +895,16 @@ function wirePointer() {
     hoverAt(ev);
   });
   const release = (ev) => {
+    if (dialGrab && ev.pointerId === dialGrab.id) {
+      const { resume, net } = dialGrab, h = Math.round(dialHour()) % 24;
+      dialGrab = null; down = null;
+      canvas.classList.remove('is-scratching');
+      if (dialTag) { dialTag.remove(); dialTag = null; }
+      dialDrag -= TAU * Math.round(dialDrag / TAU);   // 拨了好几圈也从近的那边转回来
+      if (h !== plateH && Math.abs(net) > TAU / 48 && cb.dial) cb.dial(h);
+      else if (resume) setMotor(true);
+      return;
+    }
     if (grab && ev.pointerId === grab.id) {
       const click = grab.moved < 5 && ev.timeStamp - grab.start < 300;
       grab = null;
@@ -901,6 +943,7 @@ function hoverAt(ev) {
   const pp = platterPoint(ev);
   const onGroove = pp && pp.rho > RIN - 20 && pp.rho < ROUT + 20 && current && !h && S.mode !== 'place';
   canvas.classList.toggle('is-pointing', !!(h && (h.place || h.bldg)) || !!onGroove);
+  canvas.classList.toggle('is-dial', !G.hand && !sw && !h && !!pp && pp.rho > RP - 4 && pp.rho < PR + 18 && S.mode !== 'place');
   S.hoverBand = pp && !h && pp.rho > RIN - 2 && pp.rho < ROUT + 2 ? bandAt(S.layout, pp.rho) : -1;
   S.hover = h ? (h.zone || G.pinObj.get(h.place).zone) : null;
   S.hoverPlace = h && h.place ? h.place : null;
@@ -1024,6 +1067,56 @@ function resize() {
 
 let lastNow = 0, frames = 0, visible = true;
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+// —— 换盘（组长 2026-11-29：整点换盘保留，另给一个能自己动手的）：唱臂抬起、摆回架上，盘转一整圈，盘心标签北边的钟点牌换成新钟点，
+//    唱臂再摆回盘上方，约 6.5 秒。整点那一次由 radio.js 等手上那张放完再叫；换盘键、拨盘沿松手也走这一套 ——
+const BRANCH = [...'子丑寅卯辰巳午未申酉戌亥'];
+export const plateText = (h) => `${cnHour(h)}·${BRANCH[Math.floor(((Math.floor(h) + 1) % 24) / 2)]}时`;
+let sw = null, plateH = Math.floor(clock.now);
+const SWAP_MS = 6500, ease3 = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+export const swapping = () => !!sw;
+export const plateHour = () => plateH;
+/** 换成 h 点的盘。返回的 promise 在唱臂回到盘上方时兑现（中途有人放别的、开始刻，就当场换完）。 */
+export function swapDisc(h) {
+  if (sw) return sw.done;
+  if (motorOn) setMotor(false, true);
+  let res; const done = new Promise((r) => { res = r; });
+  sw = { t0: performance.now(), h: Math.floor(wrap(h)), res, done, drawn: false };
+  if (reduced || !built) endSwap();
+  return done;
+}
+function endSwap() {
+  if (!sw) return;
+  const s = sw; sw = null;
+  if (!s.drawn) { plateH = s.h; if (G) G.setPlate(plateText(s.h)); }
+  if (G) G.plateFade(1);
+  s.res();
+}
+function stepSwap(now) {
+  if (!sw) return null;
+  const t = now - sw.t0, seg = (a, b) => ease3(Math.min(1, Math.max(0, (t - a) / (b - a))));
+  if (!sw.drawn && t >= 2600) { sw.drawn = true; plateH = sw.h; G.setPlate(plateText(sw.h)); }   // 盘转到一半，钟点牌换字
+  G.plateFade(t < 2600 ? 1 - seg(1900, 2600) : seg(2600, 3400));
+  if (t >= SWAP_MS) { endSwap(); return null; }
+  return { lift: seg(0, 700) - seg(5400, 6500), rest: seg(500, 1800) - seg(4600, 5800), turn: TAU * seg(1700, 4900) };
+}
+
+// —— 唱机就是钟：钟点 h 刻在盘沿 psi = h/24·2π 处，盘沿转 −shown/24·2π，全站正显示的钟点（clock.shown）就停在北边那盏灯下（LAMP_PSI）。
+//    放的时候盘沿跟着唱片一起转（一分钟三十转），停下来半秒多以后自己转回灯下那一格（顺着近的那边，两秒左右）；不放的时候一天一转。
+//    只转盘沿：刻纹的角度是唱针放到哪儿，不能动。?hand=line（B 样品）盘沿不转，黄线指到钟点 ——
+let dialSpin = 0, dialU = null, dialStill = 0, dialDrag = 0, dialGrab = null, dialTag = null;
+function stepDial(now, dt, uA) {
+  const turning = motorOn || !!grab || !!cut || !!sw;
+  if (dialU != null && turning) { const d = uA - dialU; dialSpin += d - TAU * Math.round(d / TAU); }
+  dialU = uA;
+  if (turning) dialStill = now;
+  else if (now - dialStill > 700) { dialSpin -= TAU * Math.round(dialSpin / TAU); dialSpin *= reduced ? 0 : Math.exp(-dt / 0.42); }
+  if (!dialGrab && !(sw && now - sw.t0 < 1700)) dialDrag *= reduced ? 0 : Math.exp(-dt / 0.42);   // 拨过的盘沿松手后转回来（换盘时等盘转起来再回）
+  if (G.hand) { G.dial.rotation.y = 0; G.hand.rotation.y = -(clock.shown / 24) * TAU; return; }
+  G.dial.rotation.y = dialRot();
+}
+const dialRot = () => (clock.shown / 24) * TAU - LAMP_PSI - dialSpin + dialDrag;
+/** 灯下那一格是几点（B 样品：黄线指的钟点）。 */
+const dialHour = () => wrap(G.hand ? clock.shown : ((dialRot() + LAMP_PSI) / TAU) * 24);
 function frame(now) {
   requestAnimationFrame(frame);
   if (!visible) return;
@@ -1127,11 +1220,13 @@ function frame(now) {
   G.armTo(seeking ? G.ARM.r + (r - G.ARM.r) * 0.2 : r);
   const live = audio.context() && current && Math.abs(audio.report.rate) > 0.02;
   G.needleTip.material.color.set(live ? COL.scope : COL.lathe);
-  const armDown = (live || grab || cut) && !seeking;
-  armLift += ((armDown ? 0 : 14) - armLift) * (reduced ? 1 : 1 - Math.exp(-dt / (armDown ? 0.08 : 0.12)));
+  const sk = stepSwap(now);
+  const armDown = (live || grab || cut) && !seeking && !sk;
+  armLift += ((armDown ? 0 : 14 + (sk ? 22 * sk.lift : 0)) - armLift) * (reduced ? 1 : 1 - Math.exp(-dt / (armDown ? 0.08 : 0.12)));
   G.arm.rotation.z = Math.atan2(armLift, G.ARM.L);
-  u.uAngle.value = spin + G.ARM.psi;
-  G.rim.rotation.y = -u.uAngle.value;
+  if (sk) G.ARM.yaw.rotation.y += (G.ARM.rest - G.ARM.yaw.rotation.y) * sk.rest;   // 摆回搁臂架（scene.js 的 restAng）
+  u.uAngle.value = spin + G.ARM.psi + (sk ? sk.turn : 0);
+  stepDial(now, dt, u.uAngle.value);
   stepEchoMarks();
   stepWalk(now);
   if (G.powerLed) G.powerLed.material.emissiveIntensity += ((motorOn || cut ? 2.4 : 0.15) - G.powerLed.material.emissiveIntensity) * 0.2;
@@ -1285,6 +1380,7 @@ export async function init(canvasNode, labelsNode, campus) {
   await pause();
   await document.fonts.load('30px "Zhuque"').catch(() => {});
   G = await build(canvas, campus, { tier: t, pause });
+  G.setPlate(plateText(plateH));
   G.field = createField(G.renderer, campus, { n: lite ? 256 : 512 });
   // 数据地图的地面：一块画布贴图，铺在区块地面上方一点（ground.js 画）
   G.groundCanvas = document.createElement('canvas');
@@ -1347,6 +1443,9 @@ export async function init(canvasNode, labelsNode, campus) {
     part: (pid, name) => partOf(pid, name), partScreen: (pid, name) => partScreen(pid, name), get cam() { const p = poseNow(); return { az: p.az, polar: p.polar, d: p.d }; },
     get splat() { return splatState(); },
     field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; },
+    // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
+    get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get plate() { return plateH; },
+    rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },
     look: (x, z, d, polar, az) => play([{ to: { t: V(x, TILE_TOP + 4, z), d, polar, az }, dur: 1, ease: 'out' }]) };   // 截图走查用：看某一处
   return true;
 }
