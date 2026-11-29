@@ -9,6 +9,7 @@ import { L, init as initLib, say, play, isPublic, unread } from './lib/library.j
 import { ui } from './lib/ui.js';
 import { clock, backToNow } from './lib/clock.js';
 import { Q } from './lib/albums.js';
+import { startRadio, holdRadio } from './lib/radio.js';
 import ClockFace from './components/ClockFace.vue';
 import Deck from './components/Deck.vue';
 import Press from './components/Press.vue';
@@ -41,6 +42,7 @@ function applyMode() {
   stage.setMode(mode, { pid: route.name === 'place' ? route.params.id : null });
 }
 watch(() => route.fullPath, applyMode);
+watch(() => route.name, (n) => holdRadio(n !== 'home'));
 
 stage.on('place', (pid) => router.push(`/place/${pid}`));
 stage.on('empty', () => { if (route.name === 'place') router.push('/'); });
@@ -58,6 +60,7 @@ function enter({ quick = false } = {}) {
   try { sessionStorage.setItem('tj-entered', '1'); } catch { /* 隐私模式 */ }
   applyMode();
   stage.reveal({ quick });
+  if (route.name === 'home') startRadio();   // 此刻电台：松手那一下就是用户的手势，声音可以起来了（唱针落下，镜头同时拉出）
   folding.value = true;
   setTimeout(() => { ui.screen = false; folding.value = false; }, quick ? 450 : 1250);
 }

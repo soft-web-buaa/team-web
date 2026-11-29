@@ -87,6 +87,18 @@ await p.mouse.up();
 await p.waitForFunction(() => !document.querySelector('.screen'), { timeout: 8000 }).catch(() => {});
 t('松手：屏风折起来，进到留声机', !(await p.$('.screen')) && (await p.evaluate(() => window.__stage.mode)) === 'home');
 t('进站一次只秀一次完整的开场', (await p.evaluate(() => window.__stage.shows().intro)) === 1);
+// 此刻电台：松手以后接着响，放的是此刻（18.4 时）前后 45 分钟里录的；播放条上那颗钮就是电台的暂停
+// 屏风上那段口述先放完，歇 6 秒，电台再接此刻的声音
+await until(p, () => window.__radio && window.__radio.phase === 'play' && window.__radio.id !== 'arc-oral-ep3-043' && document.querySelector('.deck .play')?.getAttribute('aria-label') === '停', null, 30000);
+{
+  const rd = await p.evaluate(() => ({ ...window.__radio })), dh = Math.abs(rd.hour - 18.4) % 24;
+  t('此刻电台：松手以后自己响起来，放的是此刻前后 45 分钟里录的', rd.on && !!rd.id && Math.min(dh, 24 - dh) <= 0.75);
+  t('此刻电台：播放条上写着「此刻电台」', (await text(p, '.deck')).includes('此刻电台'));
+  await p.click('.deck .play'); await sleep(500);
+  t('此刻电台：按一下就停', (await p.evaluate(() => window.__radio.paused)) === true && (await p.evaluate(() => document.querySelector('.deck .play').getAttribute('aria-label'))) === '放');
+  await p.click('.deck .play'); await sleep(500);
+  t('此刻电台：再按一下接着放', (await p.evaluate(() => window.__radio.paused)) === false && (await p.evaluate(() => window.__radio.on)) === true);
+}
 t('天色是 18:24 的（纸不是白天的颜色）', css0 && css0.trim() !== 'rgb(247 247 244)');
 
 // —— 2. 留声机 → 进一栋楼 → 楼被提起来 ——

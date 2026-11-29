@@ -419,6 +419,7 @@ export async function toggle() {
   if (pendingBuffer) { audio.post({ buffer: current.pcm, sampleRate: current.fs }); pendingBuffer = false; }
   // 放完停在末尾的那张：再按就从头放
   if (!motorOn && position() >= current.seconds - 0.05) { audio.post({ seek: 0, rate: 0 }); Object.assign(audio.report, { pos: 0, rate: 0, t: audio.context().currentTime }); lastPlay = 0; }
+  current.ended = false;
   setMotor(!motorOn);
 }
 export async function seek(t) {
@@ -429,6 +430,7 @@ export async function seek(t) {
   audio.post({ seek: x / current.dur, rate: 1 });
   Object.assign(audio.report, { pos: x * current.fs, rate: 1, t: audio.context().currentTime });
   lastPlay = x;
+  current.ended = false;
   seekT = performance.now();
   setMotor(true);
 }
@@ -442,6 +444,8 @@ export function position() {
   return p / current.fs;
 }
 export const playing = () => !!(current && motorOn);
+/** 这一张放完了：唱针走到末尾（或绕回开头）、电机断电。重新放、拖动以后清掉。位置会绕回去，判断放完用它，不看位置。 */
+export const ended = () => !!(current && current.ended);
 
 // —— 刻：麦克风的声音一块一块刻进外圈，唱针跟着刻刀往里走 ——
 export function cutBegin(fs, label) {
@@ -1105,7 +1109,7 @@ function frame(now) {
   if (current && !cut) {
     play = position();
     // 放一遍就停（组长 2026-11-26）：唱针走到这一段的末尾，电机断电，盘靠惯性停在后面的空槽里；绕回开头也算放完
-    if (motorOn && !grab && (play >= current.seconds || play < lastPlay - current.dur * 0.5)) { setMotor(false, true); cb.end(current.e.id); }
+    if (motorOn && !grab && (play >= current.seconds || play < lastPlay - current.dur * 0.5)) { setMotor(false, true); current.ended = true; cb.end(current.e.id); }
     lastPlay = play;
     spin = ((TAU * play) / TURN) % TAU;
     u.uPlay.value = play;

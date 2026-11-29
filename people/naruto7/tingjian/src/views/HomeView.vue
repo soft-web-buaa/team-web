@@ -10,6 +10,7 @@ import Evening from '../components/Evening.vue';
 import { L, shuffle, siteCounts, isPublic, whenText, byline, evenings } from '../lib/library.js';
 import { clock, fmtHour, cnHour } from '../lib/clock.js';
 import * as stage from '../stage/stage.js';
+import { R, startRadio, toggleRadio } from '../lib/radio.js';
 import { ref } from 'vue';
 
 const close = ref(false);
@@ -43,6 +44,11 @@ function zoom() { close.value = !close.value; stage.zoomGroove(close.value); }
     <p class="kicker" :style="{ marginTop: hasEvening ? '26px' : 0 }">学院路 · 此刻 {{ fmtHour(clock.now) }}</p>
     <component :is="hasEvening ? 'h2' : 'h1'" :class="hasEvening ? 'h3' : 'h1'" :style="hasEvening ? '' : 'font-size: 30px'">{{ cnHour(clock.now) }}，这里放过这些声音</component>
     <p class="lede">同一个钟点，不同年份的人在同一个地方听见的十秒。点一栋楼进去，或者按住外圈的刻纹搓一搓。</p>
+    <p class="fine radio">
+      <template v-if="R.on && R.quiet">此刻电台开着，但前后 45 分钟里还没有人录过，先安静着。</template>
+      <template v-else-if="R.on">此刻电台开着：这些声音会一张接一张自己放下去。<button type="button" class="link" @click="toggleRadio">{{ R.paused ? '接着放' : '暂停' }}</button></template>
+      <template v-else><button type="button" class="link" @click="startRadio">听此刻电台</button>：这些声音一张接一张自己放下去。</template>
+    </p>
     <ol class="discs">
       <DiscRow v-if="realPin" :key="realPin.id" :e="realPin" :meta="pinMeta(realPin)" />
       <DiscRow v-for="e in sameHour.slice(0, realPin ? 4 : 5)" :key="e.id" :e="e" />
