@@ -8,7 +8,7 @@
 //   node scripts/gather.mjs 清单 --post --api https://…/api            传到别处（比如线上）
 //   node scripts/gather.mjs 清单 --undo [--api …]                       按清单撤下（真删）
 //
-// 清单：{ by, consent: { ok, basis }, dir, items: [{ id, file, placeId, spot, at, note }] }。spot 是她站的那块场地（比馆藏的十六个地点细）。at 用录下的那一刻（北京时间，带 +08:00）。
+// 清单：{ by, consent: { ok, basis }, home: { ok, basis }（同意上首页「那一晚」，可省）, dir, items: [{ id, file, placeId, spot, at, note }] }。spot 是她站的那块场地（比馆藏的十六个地点细）。at 用录下的那一刻（北京时间，带 +08:00）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -100,7 +100,7 @@ for (const it of list.items) {
   const lv = master(pcm);
   const line = `${it.id}  ${it.placeId}  ${it.at}  原长 ${(x.length / FS).toFixed(1)}s  取 ${start.toFixed(1)}–${(start + pcm.length / FS).toFixed(1)}s  ${lv.rawDb}→${lv.outDb} dBFS（${lv.gainDb >= 0 ? '+' : ''}${lv.gainDb}）  ${it.note}`;
   if (!flag('--post')) { console.log('计划', line); ok++; continue; }
-  const r = await call('POST', '/admin/discs', { id: it.id, placeId: it.placeId, at: it.at, note: it.note, audio: wav(pcm).toString('base64'), src: { by: list.by, file: it.file, spot: it.spot || '', consent: list.consent && list.consent.ok === true } });
+  const r = await call('POST', '/admin/discs', { id: it.id, placeId: it.placeId, at: it.at, note: it.note, audio: wav(pcm).toString('base64'), src: { by: list.by, file: it.file, spot: it.spot || '', consent: list.consent && list.consent.ok === true, home: !!(list.home && list.home.ok === true) } });
   if (r.status === 201 || (r.status === 200 && r.json.again)) { ok++; console.log(r.status === 201 ? '入馆' : '已在', line); }
   else { bad++; console.log(`不通过（${r.status} ${r.json.error || ''}）`, line); }
 }

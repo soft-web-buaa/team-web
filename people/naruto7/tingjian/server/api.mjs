@@ -28,6 +28,7 @@
 //   DELETE /api/albums/:id  /api/tracks/:id   建的人删合辑；放的人或建的人拿出一段
 //   GET    /api/admin/pending                 审核：待审照片（请求头 x-ks-admin = 环境变量 KS_ADMIN_TOKEN）
 //   POST   /api/admin/photos/:id              { status: 'ok' | 'pending' | 'removed' }
+//   POST   /api/admin/collector               { by, name?, home? }  采集人的署名真名、是否同意上首页「那一晚」
 import { ECHO_MAX, LATER_MAX, NAME_MAX, CONSENT_VERSION, PHOTO, LIMITS, validateLine, validateField, cleanField } from '../src/kesheng/web/contract.js';
 import { inspectJpeg, cleanJpeg } from '../src/kesheng/web/jpeg-clean.js';
 import { hourOf, slotOfHour, semesterOf } from '../src/lib/when.js';
@@ -96,7 +97,7 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
     return {
       id: d.id, placeId: d.placeId, at: d.at, slot: d.slot, hour: d.hour, semester: d.semester, week: d.week, seconds: d.seconds, db: d.db ?? null,
       note: d.note || '', author: author(d.author), visibility: d.visibility, capsuleUntil: d.capsuleUntil || null,
-      locked: !!locked(d), mine, tier: 'real', ...(d.src ? { src: { by: d.src.by, spot: d.src.spot || '' } } : {}), ...extra,
+      locked: !!locked(d), mine, tier: 'real', ...(d.src ? { src: { by: d.src.by, name: d.src.name || '', spot: d.src.spot || '', home: !!d.src.home } } : {}), ...extra,
     };
   }
   function cleanAuthor(a, key) {
@@ -216,6 +217,21 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
           await store.put('photos', { ...x, status: st });
           return ok({});
         }
+        // 采集人：署名用的真名、是否同意上首页「那一晚」。按采集人一次改完他名下的全部采集（真名只进库，不进仓库）
+        if (method === 'POST' && path === '/api/admin/collector') {
+          const b = body || {};
+          const by = cleanField(b.by, NAME_MAX.name);
+          if (!by) return err(400, '要写采集人。');
+          const list = (await store.list('discs')).filter((d) => d.src && d.src.by === by);
+          if (!list.length) return err(404, '这位采集人名下没有声音。');
+          for (const d of list) {
+            const src = { ...d.src };
+            if (b.name !== undefined) src.name = cleanField(b.name, NAME_MAX.name);
+            if (b.home !== undefined) src.home = b.home === true;
+            await store.put('discs', { ...d, src });
+          }
+          return ok({ n: list.length });
+        }
         // 采集入馆：组员在校园里录的声音。和用户刻的一样是「真实」，但时刻用录下的那一刻（可以是几天前），
         // 不挂在谁的设备上（谁都删不了，只有口令能撤），采集人与同意写进 src，页面上署「采集」。
         if (method === 'POST' && path === '/api/admin/discs') {
@@ -238,7 +254,7 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
           const at = new Date(ct).toISOString(), h = hourOf(at), sem = semesterOf(at, calendar);
           const ref = await store.putFile(`discs/${b.id}.wav`, audio, 'audio/wav');
           const d = { id: b.id, key: GATHER, placeId: b.placeId, at, hour: Math.round(h * 100) / 100, slot: slotOfHour(h), semester: sem.key, week: sem.week, seconds: Math.round(w.seconds * 100) / 100, db: w.db,
-            note, author: null, visibility: 'public', capsuleUntil: null, status: 'ok', audio: ref, src: { by, file: cleanField(s.file, 80), spot: cleanField(s.spot, 12), consent: true }, createdAt: iso() };
+            note, author: null, visibility: 'public', capsuleUntil: null, status: 'ok', audio: ref, src: { by, name: cleanField(s.name, NAME_MAX.name), file: cleanField(s.file, 80), spot: cleanField(s.spot, 12), consent: true, home: s.home === true }, createdAt: iso() };
           await store.put('discs', d);
           return ok({ disc: discView(d, '', { heard: 0, echoes: 0 }) }, 201);
         }

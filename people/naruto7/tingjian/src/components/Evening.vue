@@ -5,14 +5,15 @@
 import { computed, onBeforeUnmount } from 'vue';
 
 defineProps({ hero: Boolean });   // 首页首屏：标题级的字号
-import { L, evenings, title } from '../lib/library.js';
+import { L, evenings, pickEvening, title } from '../lib/library.js';
 import { Q, playQueue, stopQueue, skipQueue } from '../lib/albums.js';
-import { backToNow, fmtHour } from '../lib/clock.js';
+import { clock, backToNow, fmtHour } from '../lib/clock.js';
 import * as stage from '../stage/stage.js';
 import { walkBegin, walkStep, walkFinish } from '../lib/walk.js';
 
 const NAME = '那一晚';
-const ev = computed(() => { void L.version; return evenings()[0] || null; });
+// 钟点按整点取，免得此刻每二十秒一走、放着放着换了人
+const ev = computed(() => { void L.version; return pickEvening(evenings(), Math.floor(clock.now)); });
 const on = computed(() => Q.name === NAME && Q.list.length > 0);
 // 录在哪几块场地：用采集清单里的 spot（她站的那块地方，比馆藏的十六个地点细）；没有就退回地点名
 const spot = (e) => (e.src && e.src.spot) || e.place;

@@ -171,7 +171,7 @@ export const isPublic = (e) => !(e.tier === 'real' && (e.visibility === 'private
 /** 计数：刻声的口径（只有真实算人数），再把采集人算进参与者（采集入馆的盘不挂落款，署「某某 采集」）。 */
 function tally(list) {
   const c = counts(list);
-  const by = new Set(list.filter((e) => e.tier === 'real' && e.src && e.src.by).map((e) => e.src.by));
+  const by = new Set(list.filter((e) => e.tier === 'real' && e.src && e.src.by).map(collector));
   c.people += by.size; c.gathered = list.filter((e) => e.tier === 'real' && e.src).length;
   return c;
 }
@@ -185,13 +185,16 @@ export function placeLede(pid) {
   return `这里收着 ${list.length} 张声音 · 最近一张真录音在 ${b.mo} 月 ${b.d} 日 ${hm}`;
 }
 export function siteCounts() { return tally(L.entries.filter(isPublic)); }
+/** 采集人的署名：有真名写真名（本人同意过），没有就写他交上来时用的名字 */
+export const collector = (e) => (e.src && (e.src.name || e.src.by)) || '';
 /** 那一晚：同一个人（同一位采集人，或我自己）在同一个晚上、两小时之内接连录下的真实声音，至少三处、跨两个地点。
  *  按时间排好，返回 [{ who, day, from, to, items }]，最新的在前。 */
 export function evenings() {
   const groups = new Map();
   for (const e of L.entries) {
     if (e.tier !== 'real' || !isPublic(e) || !e.at || e.hour == null) continue;
-    const who = e.src && e.src.by ? `${e.src.by} 采集` : e.mine ? '我' : null;
+    // 只认本人同意上首页的采集（src.home），或我自己的
+    const who = e.mine ? '我' : e.src && e.src.by && e.src.home ? `${collector(e)} 采集` : null;
     if (!who) continue;
     const k = `${who}|${dayKey(e.at)}`;
     if (!groups.has(k)) groups.set(k, []);
@@ -211,12 +214,24 @@ export function evenings() {
   }
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
+/** 首页放哪一晚：我自己有就放我最近的一晚；否则挑钟点离此刻最近的那一晚（按两头的中点算），
+ *  差不到一小时的几晚按日子轮换，每天换一个人。 */
+export function pickEvening(list, h, date = new Date()) {
+  if (!list.length) return null;
+  const mine = list.find((x) => x.who === '我');
+  if (mine) return mine;
+  const gap = (x) => { const m = (x.from + ((x.to - x.from + 24) % 24) / 2) % 24, d = Math.abs(m - h); return Math.min(d, 24 - d); };
+  const best = Math.min(...list.map(gap));
+  const near = list.filter((x) => gap(x) < best + 1).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const day = Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 864e5);
+  return near[day % near.length];
+}
 /** 一行署名：真实盘写落款；示意不写人；史料写出处。 */
 export function byline(e) {
   if (e.tier === 'mix') return `${e.mix.length} 个人的十秒`;
   if (e.tier === 'archival') return '史料';
   if (e.tier === 'synthetic') return '示意';
-  if (e.src && e.src.by) return `${e.src.by} 采集`;
+  if (e.src && e.src.by) return `${collector(e)} 采集`;
   const s = e.author ? signature(e.author) : '';
   return [s && s !== '未落款' ? s : '没落款的人', e.mine ? '我' : ''].filter(Boolean).join(' · ');
 }

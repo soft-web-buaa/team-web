@@ -145,7 +145,7 @@ console.log('— 2b. 那一晚');
   let ok = 0;
   for (const s of seed) {
     const r = await fetch(base + 'api/admin/discs', { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8', 'x-ks-admin': process.env.KS_ADMIN_TOKEN },
-      body: JSON.stringify({ id: s.id, placeId: s.placeId, at: s.at, note: s.note, audio: wav.toString('base64'), src: { by: '走查', spot: s.spot, consent: true } }) });
+      body: JSON.stringify({ id: s.id, placeId: s.placeId, at: s.at, note: s.note, audio: wav.toString('base64'), src: { by: '走查', spot: s.spot, consent: true, home: true } }) });
     if (r.status === 201 || r.status === 200) ok++;
   }
   t('那一晚：三段采集录音入馆', ok === 3);
