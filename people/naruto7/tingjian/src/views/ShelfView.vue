@@ -1,7 +1,9 @@
 <script setup>
 // 唱片架（2026-11-26）：十六个地方，每个地方一张唱片，插在一只木箱里。像在唱片行里翻唱片：滚轮、方向键、拖，一张张往前翻；
 // 点正对着你的那一张，唱片从套子里滑出来，内页是这个地方的每一张声音。点一首就放，盘跟着转；「去这个地方」进楼。
-// 套子正面：有审核通过的社区照片就用最新一张（角标「来自社区」），没有就用模型照（角标「模型照」，scripts/make-sleeves.mjs 从舞台上拍的）。
+// 套子正面：有审核通过的社区照片就用最新一张（角标「来自社区」）；没有就用 public/data/sleeves.json 里的那张——
+// 组员实拍（kind: photo，角标「实拍 · 谁拍的」）或模型照（kind: model，scripts/make-sleeves.mjs 从舞台上拍的）。
+// 先后按 sleeves.json 的 order：精修过的楼（主楼、博物馆、晨兴、逸夫）在前（组长 2026-11-30）。
 // 照片铺一层这个钟点的天色（双色调），整排套子跟着钟点变色，和全站同一条规则。
 // 舞台在这一页不画（模式是 screen，镜头退进刻槽里）：唱片架盖满屏幕，没必要在后面多画一台唱机。
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
@@ -17,6 +19,8 @@ const router = useRouter();
 const route = useRoute();
 const fromMine = route.query.from === 'mine';   // 从「我的」的唱片架页签进来：套子按我刻过的张数排
 const BASE = import.meta.env.BASE_URL;
+const SL = ref({ places: {}, order: [] });
+fetch(`${BASE}data/sleeves.json`).then((r) => r.json()).then((j) => { SL.value = { places: j.places || {}, order: j.order || [] }; }).catch(() => {});
 const sleeves = computed(() => {
   void L.version;
   const list = L.places.map((p) => {
@@ -27,7 +31,8 @@ const sleeves = computed(() => {
     const newest = voices[0] || past[0] || null;
     return { p, voices, past, newest, n: voices.length, real: voices.filter((e) => e.tier === 'real').length, from: sems[0], to: sems.at(-1), mine: atPlace(p.id).filter((e) => e.mine).length };
   });
-  return fromMine ? list.slice().sort((a, b) => b.mine - a.mine) : list;
+  const rank = (id) => { const k = SL.value.order.indexOf(id); return k < 0 ? 999 : k; };
+  return fromMine ? list.slice().sort((a, b) => b.mine - a.mine) : list.slice().sort((a, b) => rank(a.p.id) - rank(b.p.id));
 });
 const i = ref(0), open = ref(false);
 const cur = computed(() => sleeves.value[i.value]);
@@ -44,7 +49,11 @@ async function askPhoto(pid) {
   if (ok) photos.value = { ...photos.value, [pid]: ok.id };
 }
 watch(i, (k) => { for (const d of [0, 1, -1]) { const s = sleeves.value[k + d]; if (s) askPhoto(s.p.id); } }, { immediate: true });
-const front = (s) => (photos.value[s.p.id] ? { src: photoUrl(photos.value[s.p.id], 'full'), tag: '来自社区' } : { src: `${BASE}sleeves/${s.p.id}.jpg`, tag: '模型照' });
+const front = (s) => {
+  if (photos.value[s.p.id]) return { src: photoUrl(photos.value[s.p.id], 'full'), tag: '来自社区' };
+  const m = SL.value.places[s.p.id];
+  return { src: `${BASE}sleeves/${s.p.id}.jpg?v=1130`, tag: m && m.kind === 'photo' ? '实拍' : '模型照' };
+};
 
 // 木箱里的位置：正对着的那张立着；前面翻过的往前倒；后面的往后靠，露出上沿
 function pose(k) {

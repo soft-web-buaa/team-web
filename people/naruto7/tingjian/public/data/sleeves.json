@@ -7,8 +7,10 @@
   },
   "XY02": {
    "photo": "./sleeves/XY02.jpg",
-   "kind": "model",
-   "name": "主楼群"
+   "kind": "photo",
+   "name": "主楼群",
+   "src": "_素材/主楼/原图/微信图片_20261128100841_279_343.jpg",
+   "by": "组内自拍，2026-11-28"
   },
   "XY03": {
    "photo": "./sleeves/XY03.jpg",
@@ -17,13 +19,17 @@
   },
   "XY04": {
    "photo": "./sleeves/XY04.jpg",
-   "kind": "model",
-   "name": "晨兴音乐厅"
+   "kind": "photo",
+   "name": "晨兴音乐厅",
+   "src": "_素材/晨兴音乐厅/微信图片_20261129131541_462_343.jpg",
+   "by": "组内自拍，2026-11-29"
   },
   "XY05": {
    "photo": "./sleeves/XY05.jpg",
-   "kind": "model",
-   "name": "航空航天博物馆"
+   "kind": "photo",
+   "name": "航空航天博物馆",
+   "src": "_素材/博物馆/微信图片_20261129130649_439_343.jpg",
+   "by": "组内自拍，2026-11-29"
   },
   "XY06": {
    "photo": "./sleeves/XY06.jpg",
@@ -42,8 +48,10 @@
   },
   "XY09": {
    "photo": "./sleeves/XY09.jpg",
-   "kind": "model",
-   "name": "北区食堂"
+   "kind": "photo",
+   "name": "北区食堂",
+   "src": "_素材/北区/原图/微信图片_20261128194840_331_2.jpg",
+   "by": "ltn5801 拍，2026-11-28（仓库 people/ltn/照片/北区食堂）"
   },
   "XY10": {
    "photo": "./sleeves/XY10.jpg",
@@ -92,9 +100,32 @@
   },
   "XY19": {
    "photo": "./sleeves/XY19.jpg",
-   "kind": "model",
-   "name": "逸夫科学馆"
+   "kind": "photo",
+   "name": "逸夫科学馆",
+   "src": "_素材/逸夫楼/微信图片_20261129125750_416_343.jpg",
+   "by": "组内自拍，2026-11-29"
   }
  },
- "note": "唱片套子的正面照。kind: model = 纸模型照；photo = 团队实拍（要写 by 和 date）。"
+ "note": "kind: photo = 组员实拍（正方形裁切、640、q84；src 是本机 _素材 里的原图，by 是谁拍的）；model = scripts/make-sleeves.mjs 从舞台上拍的模型照。order：唱片架上的先后，精修过的楼在前",
+ "order": [
+  "XY02",
+  "XY05",
+  "XY04",
+  "XY19",
+  "XY09",
+  "XY01",
+  "XY03",
+  "XY13",
+  "XY06",
+  "XY07",
+  "XY08",
+  "XY10",
+  "XY11",
+  "XY12",
+  "XY14",
+  "XY15",
+  "XY16",
+  "XY17",
+  "XY18"
+ ]
 }
