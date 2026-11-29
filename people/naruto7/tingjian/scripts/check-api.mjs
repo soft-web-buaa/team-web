@@ -247,6 +247,7 @@ t('登记：别人的键（已盖章）不会被认走，新账号另起一个�
 await new Promise((r) => setTimeout(r, 150));   // 文件存储合并写，等它落盘
 const raw = fs.readdirSync(dir2).filter((f) => f.endsWith('.json')).map((f) => fs.readFileSync(path.join(dir2, f), 'utf8')).join('\n');
 t('登记：库里不存学号原文、不存验证码原文、不存令牌原文', !raw.includes('21371234') && !raw.includes('2106123') && !raw.includes(v1.json.token) && !raw.includes(good));
+t('登记：验证码哈希字段不叫 code（云库 SDK 会把文档里的 code 当错误码，doc().get() 直接抛错，本地文件存储照不出来）', /"codeHash"/.test(raw) && !/"code"\s*:/.test(raw));
 fs.rmSync(dir2, { recursive: true, force: true });
 
 // —— 采集入馆：组员在校园里录的声音，由审核口令收进馆藏（保留录下的时刻，不走限频，可撤下） ——

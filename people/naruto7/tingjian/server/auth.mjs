@@ -4,6 +4,7 @@
 // 不碰统一认证密码。云上只存：学号的 HMAC（认人）、打码的学号（给本人看）、验证码的 HMAC、令牌的 SHA-256。
 // 账号的作者键沿用刻声卡算出来的那一串：盘、帖子、收藏上记的 key 不用改，只是从此要带令牌才写得进去。
 import crypto from 'node:crypto';
+import { explainMailError } from './mail.mjs';
 
 export const MAIL_DOMAIN = 'buaa.edu.cn';
 export const SID_RE = /^(?:[a-z]{2})?\d{6,10}$/;          // 本科 8 位数字；研究生 SY / ZY / BY 加数字
@@ -42,7 +43,7 @@ export function createAuth({ store, now, secret, mailer = null, devCodes = false
       arr.push(t); ipHits.set(ip, arr);
     }
     const id = loginId(sid), prev = await store.get('logins', id);
-    if (prev && prev.code && now() - prev.sentAt < AUTH.resendMs) {   // 上一封还没用掉才要等；刚盖完章换台设备可以马上再寄
+    if (prev && prev.codeHash && now() - prev.sentAt < AUTH.resendMs) {   // 上一封还没用掉才要等；刚盖完章换台设备可以马上再寄
       const wait = Math.ceil((AUTH.resendMs - (now() - prev.sentAt)) / 1000);
       return fail(429, `刚寄过，${wait} 秒后可以再寄。`, { wait });
     }
@@ -51,8 +52,15 @@ export function createAuth({ store, now, secret, mailer = null, devCodes = false
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
     const to = `${sid}@${MAIL_DOMAIN}`;
     try { await mailer.send({ to, ...letter(maskSid(sid), code) }); }
-    catch (e) { console.error('寄验证码失败：', e && e.message); return fail(502, '邮件没寄出去，过一会儿再试。'); }
-    await store.put('logins', { id, code: mac(`code:${sid}:${code}`), exp: now() + AUTH.codeTtl, tries: 0, sentAt: now(), day: day(), n: n + 1 });
+    catch (e) {
+      const why = explainMailError(e);
+      console.error(`寄验证码失败（${to}）：${why}`);
+      // 配置类（授权码/发件地址/域名写错）不是等一会儿就能好，文案要说清楚，别让人白等
+      const setup = /授权码|发件地址|找不到 SMTP|连不上 SMTP/.test(why);
+      return fail(502, setup ? '登记用的信箱没配好，暂时寄不出去。' : '邮件没寄出去，过一会儿再试。');
+    }
+    // 字段名不能叫 code：云开发 PG 文档插件把文档里的 code 当错误码，doc().get() 会直接抛错（本地文件存储看不出来，上线才炸）。接口仍收 code。
+    await store.put('logins', { id, codeHash: mac(`code:${sid}:${code}`), exp: now() + AUTH.codeTtl, tries: 0, sentAt: now(), day: day(), n: n + 1 });
     return { to: `${maskSid(sid)}@${MAIL_DOMAIN}`, wait: AUTH.resendMs / 1000, ...(devCodes ? { devCode: code } : {}) };
   }
 
@@ -60,15 +68,15 @@ export function createAuth({ store, now, secret, mailer = null, devCodes = false
     const sid = normSid(raw), code = String(rawCode ?? '').replace(/\D/g, '');
     if (!SID_RE.test(sid)) return fail(400, '学号的样子不对。');
     const id = loginId(sid), rec = await store.get('logins', id);
-    if (!rec || !rec.code || now() > rec.exp) return fail(400, '验证码过期了，再寄一封。');
+    if (!rec || !rec.codeHash || now() > rec.exp) return fail(400, '验证码过期了，再寄一封。');
     if (rec.tries >= AUTH.tries) return fail(429, '错的次数太多，再寄一封新的。');
-    const want = Buffer.from(rec.code, 'hex'), got = Buffer.from(mac(`code:${sid}:${code}`), 'hex');
+    const want = Buffer.from(rec.codeHash, 'hex'), got = Buffer.from(mac(`code:${sid}:${code}`), 'hex');
     if (code.length !== 6 || !crypto.timingSafeEqual(want, got)) {
       await store.put('logins', { ...rec, tries: rec.tries + 1 });
       const left = AUTH.tries - rec.tries - 1;
       return fail(400, left ? `验证码不对，还能再试 ${left} 次。` : '验证码不对。再寄一封新的吧。');
     }
-    await store.put('logins', { ...rec, code: null });                       // 一码一用
+    await store.put('logins', { ...rec, codeHash: null });                   // 一码一用
     const aid = acctId(sid);
     let acct = await store.get('accounts', aid), merged = 0;
     const free = KEY_RE.test(deviceKey || '') && !(await keyOwner(deviceKey));
