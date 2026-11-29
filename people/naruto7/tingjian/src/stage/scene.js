@@ -697,11 +697,16 @@ function buildPlatter() {
             groove = cut;
             // 贴近看（一个像素不到半米）：刻槽收成一道 V 形细槽，沿着声音的波形左右摆——留声机的刻槽本来就是这样存声音的
             if (fineZ > 0.0) {
+              // V 形槽的横截面（2026-11-30 组长：凑近看不到具体的刻槽）：s 从槽心 0 到槽沿 1；两壁 45°，
+              // 朝外的那面壁接住软箱的光（亮）、朝里的那面背光（暗），槽底一道最黑，两沿各一道细亮边（刀切开漆面翻起的唇）
               float c = 0.43 + 0.25 * wave(tau);
-              float hw = 0.16, dd = abs(f - c), a2 = fwidth(u) * 1.2;
+              float hw = 0.2, sd = f - c, dd = abs(sd), a2 = fwidth(u) * 1.2;
               float g2 = 1.0 - smoothstep(hw - a2, hw + a2, dd);
+              float s = clamp(dd / hw, 0.0, 1.0);
+              float lip = exp(-pow((dd - hw) / max(a2 * 1.5, hw * 0.12), 2.0));
               groove = mix(groove, g2, fineZ);
-              wallLit = smoothstep(hw * 0.35, hw, dd) * g2 * (f > c ? 1.0 : 0.3) * fineZ;
+              wallLit = (g2 * (sd > 0.0 ? 1.0 : 0.12) * smoothstep(0.08, 0.6, s) + 0.7 * lip) * fineZ;
+              dimK *= mix(1.0, 0.25 + 0.75 * s, g2 * fineZ);   // 越往槽底越黑
             }
             sheen = 0.18 + 1.5 * smoothstep(0.03, 0.9, e);          // 响的地方纹更宽，灯下更亮：这一圈就是这张声片的频谱
             float d = mod(uPlay - tau, uDur);
@@ -730,7 +735,7 @@ function buildPlatter() {
           sc += uSunCol * kk(rad, normalize(uSunDir), V, 0.05) * 0.08 + blur * 0.0025 + envR * 1.5;
           col = mix(col, sc, insc * 0.9);
         }
-        col += normalize(uBoxCol[0] + 1e-4) * 0.55 * wallLit;
+        col += normalize(uBoxCol[0] + 1e-4) * 0.75 * wallLit;
         col *= uBright;
         // 外沿倒角：一道细亮边
         float bevel = smoothstep(RP - 3.0, RP - 0.5, rho);

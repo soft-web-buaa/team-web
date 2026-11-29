@@ -88,10 +88,13 @@ function heroPose(pid, az = null) {
 // 东山墙收在右边；南北窄长的楼（长边朝东）改从东偏南看。世界坐标 +z 是南
 const heroAz = (h) => (h.size.z > h.size.x * 1.25 ? Math.PI / 2 - 0.55 : 0.55);
 const LIFT = (h) => 36 + h.size.y * 0.35;
+// 凑近看刻槽：对准唱针正走着的那一圈（G.ARM.r）——螺旋纹只画在正在放的那一学期那一带里，
+// 原来对准整条刻纹带的中间（(RIN + ROUT) / 2），多半落在别的学期那一带上，只看得到一条条宽纹，看不到随声音摆的细槽（组长 2026-11-30）。
+// 往唱针前方偏一点（这一段马上要被放到），避开唱臂
 function grooveClose() {
-  const r = (RIN + ROUT) / 2, psi = G.ARM.psi + 0.35;
+  const r = G.ARM.r, psi = G.ARM.psi + 0.09;
   const spot = V(Math.sin(psi) * r, 0, -Math.cos(psi) * r);
-  return { t: spot, d: 30, polar: 0.62, az: Math.atan2(spot.x, spot.z) + 0.9 };
+  return { t: spot, d: 46, polar: 0.7, az: Math.atan2(spot.x, spot.z) + 0.9 };
 }
 function poseNow() {
   return { t: controls.target.clone(), d: G.camera.position.distanceTo(controls.target), polar: controls.getPolarAngle(), az: controls.getAzimuthalAngle() };
