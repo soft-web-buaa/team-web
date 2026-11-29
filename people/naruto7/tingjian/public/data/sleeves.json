@@ -89,6 +89,11 @@
    "photo": "./sleeves/XY18.jpg",
    "kind": "model",
    "name": "南区公寓"
+  },
+  "XY19": {
+   "photo": "./sleeves/XY19.jpg",
+   "kind": "model",
+   "name": "逸夫科学馆"
   }
  },
  "note": "唱片套子的正面照。kind: model = 纸模型照；photo = 团队实拍（要写 by 和 date）。"

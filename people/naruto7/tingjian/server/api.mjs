@@ -40,7 +40,8 @@ import crypto from 'node:crypto';
 const KEY_RE = /^[0-9a-f]{16}$/;
 const GATHER = 'gather';   // 采集入馆的盘挂在这个键上：不是 16 位十六进制，任何设备都冒充不了
 const ID = { disc: /^ds-[a-z0-9-]{6,40}$/, echo: /^ec-[a-z0-9-]{6,40}$/, photo: /^ph-[a-z0-9-]{6,40}$/ };
-const PLACES = new Set(Array.from({ length: 16 }, (_, i) => `XY${String(i + 1).padStart(2, '0')}`));
+// 地点编号：XY01–XY19（11-29 地点扩到 18 处、11-30 逸夫科学馆进地点；原来写死 16，XY17 以后的刻盘、采集都会被拒）
+const PLACES = new Set(Array.from({ length: 19 }, (_, i) => `XY${String(i + 1).padStart(2, '0')}`));
 export const DISC = { maxSec: 10.5, minSec: 0.8, maxBytes: 1100 * 1024, noteMax: 40, perMin: 3, perDay: 30, capsuleMaxDays: 400 };
 // 「后来」：刻下很久以后，作者在盘旁边补的一句。原声不改，一条条叠上去，一张盘最多 5 条。
 export const LATER = { max: LATER_MAX, perDisc: 5, perMin: 3 };
