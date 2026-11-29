@@ -60,7 +60,6 @@ defineExpose({ replay: () => painter && painter.replay() });
   <div ref="box" class="gx" :class="{ fixed, disc }">
     <canvas ref="cv" role="img" :aria-label="`${label}：${(list || []).length} 张。一条轨道是一个学年，最里最早；一颗星是一张盘，角度是录下的钟点。`" @pointermove="onMove" @pointerleave="tip = null; painter && (painter.hover = null)" @click="onClick" @wheel="onWheel"></canvas>
     <div v-if="tip" class="tip" :class="{ mine: tip.mine }" :style="{ transform: `translate(${tip.x + 14}px, ${tip.y - 10}px)` }"><b class="show">{{ tip.t }}</b><span>{{ tip.w }}</span></div>
-    <p v-if="count && !disc" class="legend">{{ (list || []).length }} 张 · 亮着 {{ count.stars }} 颗星<template v-if="count.dust">，{{ count.dust }} 颗化成了星尘（滚轮拉近会分出来）</template></p>
   </div>
 </template>
 
@@ -72,11 +71,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .tip b { font-size: 14px; font-weight: normal; }
 .tip span { color: #B9BCD8; }
 .tip.mine { box-shadow: 0 0 0 1px #E6BE3A; }
-.legend { position: absolute; left: 16px; bottom: 10px; margin: 0; font-size: 12px; color: rgb(205 209 235 / .7); pointer-events: none; }
 .gx.disc { position: fixed; z-index: 5; left: 0; top: 0; width: 100px; height: 100px; aspect-ratio: auto; border-radius: 50%; background: transparent; }
-.gx.fixed .legend { left: auto; right: 22px; bottom: 98px; text-align: right; max-width: 40%; }
 @media (max-width: 760px) {
   .gx.fixed { right: 0; bottom: 52vh; top: var(--top); }
-  .gx.fixed .legend { bottom: 10px; }
 }
 </style>

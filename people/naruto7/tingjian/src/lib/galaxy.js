@@ -10,7 +10,7 @@
 // 数据越多，轨道越像一条星云带；拉近（滚轮）时格子变小，星尘里的星一颗颗分出来。不管多少张，画面的密度大致不变。
 //
 // 两种转法：钟点（保留早晚，系统不动，只有星在闪、时针扫过时那一带亮起来）/ 自转（取消钟点，内圈转得快、外圈转得慢，像开普勒）。
-import { groupYears, yearLabel } from './ringlayout.js';
+import { groupYears } from './ringlayout.js';
 import { parseSemester } from '../kesheng/web/semester.js';
 
 const TAU = Math.PI * 2;
@@ -29,6 +29,23 @@ export function hourTint(h) {
   return a.map((v, k) => Math.round(v + (b[k] - v) * t));
 }
 const GOLD = [255, 205, 90], SCOPE = '#E6BE3A';
+const BRANCH = [...'子丑寅卯辰巳午未申酉戌亥'];   // 子在子夜（顶上），每个时辰两小时
+const CN_D = '〇一二三四五六七八九';
+const cnNum = (n) => [...String(n)].map((d) => CN_D[d]).join('');
+export const cnYear = (y) => cnNum(y);   // 2025 学年（2025 秋到 2026 春）→ 二〇二五
+const YEAR_AT = 3.6, YEAR_STEP = 13;     // 学年刻在左下（角度从顶上顺时针，弧度）；字距，CSS 像素
+/** 一行字顺着圆弧写，中心在角 a（从顶上顺时针，弧度）。下半圈字头朝圆心、从左往右读；上半圈字头朝外。 */
+function arcText(g, s, cx, cy, r, a, step) {
+  const ch = [...s], da = step / r, low = Math.cos(a) < 0, dir = low ? -1 : 1;
+  ch.forEach((c, i) => {
+    const ai = a + dir * (i - (ch.length - 1) / 2) * da;
+    g.save();
+    g.translate(cx + Math.sin(ai) * r, cy - Math.cos(ai) * r);
+    g.rotate(low ? ai + Math.PI : ai);
+    g.fillText(c, 0, 0);
+    g.restore();
+  });
+}
 
 /** 排：轨道与星的静止位置（单位圆里，半径 0..1）。 */
 export function galaxyLayout(items, { r0 = 0.2, r1 = 0.93 } = {}) {
@@ -210,6 +227,9 @@ export class GalaxyPainter {
       const dim = v.focusYear != null && v.focusYear !== o.year ? 0.25 : 1;
       const rr = o.r * R * (0.15 + 0.85 * ease(life * 1.6 - 0.1));
       const off = this.modeK * this.spin * Math.pow(0.35 / Math.max(0.1, o.r), 1.5);
+      // 学年刻在线上，像等高线的注记：字所在的那一段轨道断开
+      const gap = life * 1.5 - 0.6 > 0.2 && !(o.empty && this.L.orbits.length > 6) ? (2 * YEAR_STEP + 5) * this.k / Math.max(1, rr) : 0;
+      const inGap = (a) => gap > 0 && Math.abs(((a - YEAR_AT) % TAU + TAU * 1.5) % TAU - Math.PI) < gap;
       g.lineWidth = (v.focusYear === o.year ? 2.2 : 1.5) * this.k;
       const fade = 0.85 + 0.15 * (1 - o.r);   // 越外圈越淡一点，但外圈也看得见
       for (let k = 0; k < SEG; k++) {
@@ -218,13 +238,14 @@ export class GalaxyPainter {
         const shimmer = 0.8 + 0.2 * Math.sin(a0 * 3 - this.t * 0.35 + i * 1.7);
         let a = o.empty ? (k % 3 ? 0 : 0.3) : (0.3 + 0.28 * Math.sqrt(d)) * fade * shimmer;
         a *= dim * Math.min(1, life * 1.4);
-        if (a < 0.006) continue;
+        if (a < 0.006 || inGap(a0 + off) || inGap(a1 + off)) continue;
         g.strokeStyle = `rgba(200,206,255,${a})`;
         g.beginPath(); g.arc(cx, cy, rr, a0 - Math.PI / 2 + off, a1 - Math.PI / 2 + off); g.stroke();
       }
       // 刻度：每 30 度一小段稍亮的短刻，让一圈圈轨道有节奏
       for (let t = 0; t < 12; t++) {
         const aa = (t / 12) * TAU - Math.PI / 2 + off;
+        if (inGap(aa + Math.PI / 2)) continue;
         const at = (o.empty ? 0.2 : 0.42) * dim * Math.min(1, life * 1.4);
         g.strokeStyle = `rgba(214,220,255,${at})`;
         g.beginPath(); g.arc(cx, cy, rr, aa, aa + 0.02); g.stroke();
@@ -282,23 +303,24 @@ export class GalaxyPainter {
       g.strokeStyle = SCOPE; g.lineWidth = 1.6 * k;
       g.beginPath(); g.arc(playing[0], playing[1], 5 * k, 0, TAU); g.stroke();
     }
-    // 标注（细线、小字，像图注）：学年写在轨道左下；钟点写在外圈四个方向
-    g.font = `${Math.round(11 * this.k)}px system-ui, "Microsoft YaHei", sans-serif`;
-    g.textBaseline = 'middle';
+    // 标注：学年用中文数字顺着轨道刻在左下（像钱币、星盘上的铭文，不写张数），平时很淡，选中的那一学年亮起来；
+    // 钟点是日晷的十二地支，子卯午酉四正稍亮
+    g.font = `${Math.round(10.5 * this.k)}px Zhuque, "Noto Serif CJK SC", "Source Han Serif SC", STFangsong, FangSong, serif`;
+    g.textBaseline = 'middle'; g.textAlign = 'center';
     const lab = Math.min(1, Math.max(0, life * 1.5 - 0.6));
     this.L.orbits.forEach((o) => {
       if (o.empty && this.L.orbits.length > 6) return;
-      const aL = 3.75, x = cx + Math.sin(aL) * o.r * R, y = cy - Math.cos(aL) * o.r * R;
-      const dim = v.focusYear != null && v.focusYear !== o.year ? 0.35 : 1;
-      g.fillStyle = `rgba(210,214,240,${0.55 * lab * dim})`;
-      g.textAlign = 'right';
-      g.fillText(`${yearLabel(o.year).replace(' 学年', '')}${o.empty ? ' · 空' : ` · ${o.n}`}`, x - 6 * this.k, y);
+      const on = v.focusYear === o.year, dim = v.focusYear != null && !on ? 0.45 : 1;
+      g.fillStyle = `rgba(214,218,244,${(on ? 0.92 : 0.36) * lab * dim})`;
+      arcText(g, cnYear(o.year), cx, cy, o.r * R, YEAR_AT, YEAR_STEP * this.k);
     });
     if (clockK > 0.02) {
-      g.textAlign = 'center';
-      g.fillStyle = `rgba(210,214,240,${0.6 * clockK * lab})`;
       const rr = R * 1.0 + 16 * this.k;
-      [['子夜', 0], ['六时', 6], ['正午', 12], ['十八时', 18]].forEach(([t, h]) => { const a = (h / 24) * TAU; g.fillText(t, cx + Math.sin(a) * rr, cy - Math.cos(a) * rr); });
+      BRANCH.forEach((t, i) => {
+        const a = (i / 12) * TAU;
+        g.fillStyle = `rgba(214,218,244,${(i % 3 ? 0.34 : 0.66) * clockK * lab})`;
+        g.fillText(t, cx + Math.sin(a) * rr, cy - Math.cos(a) * rr);
+      });
       g.strokeStyle = `rgba(210,214,240,${0.25 * clockK * lab})`; g.lineWidth = this.k;
       for (let h = 0; h < 24; h++) { const a = (h / 24) * TAU, r0 = R * 0.985 + 4 * this.k, r1 = r0 + (h % 6 ? 3 : 6) * this.k; g.beginPath(); g.moveTo(cx + Math.sin(a) * r0, cy - Math.cos(a) * r0); g.lineTo(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1); g.stroke(); }
     }
