@@ -1,7 +1,7 @@
 // 听见校园 · 数据地图的三维画法（2026-11-26 重做，组长与组员的意见：要三维的波峰波谷、星云、像卫星拍的夜景灯光、楼本身也要有表示）。
 //   nebula  星云：每个地方上空一团星尘，留得越多越密、越亮、越艳；相邻的几团之间有细细的一股在流（点在形状之间流动，学《涌现》的表达）
 //   lights  夜景灯光：校园压暗，路和楼的轮廓上撒灯点，越热闹的地方灯越密越亮（像卫星夜里拍的城市）
-//   surface 曲面：楼顶上方悬一张点阵的曲面，峰在留得多的地方；点稀，透得过去看得见楼。等高处的点亮一点，连成等高线
+//   surface 声穹：每处一只点阵的穹（放音时的声穹冻住了），半径按量；几只叠成一片泡沫。和星云是同一群粒子，换画法时飞过去
 //   fill    注满：地点楼像量杯一样从底往上亮到它的量，顶上一道亮边
 //
 // 四种画法共用一张「场」：每个地点各是一座高斯的山，权重 w = √(量 / 最大量)。场在着色器里算（每个点算 N 个高斯，N 是地点数，着色器里是 NP），
@@ -74,25 +74,42 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     uR0: { value: new THREE.Color() }, uR1: { value: new THREE.Color() }, uR2: { value: new THREE.Color() },
     uMood: { value: 0 }, uT: { value: 0 }, uScale: { value: 800 }, uDark: { value: 1 }, uK: { value: 0 },
     uH: { value: roof.slice() }, uBase: { value: 0 }, uAmp: { value: 0 }, uMaxPx: { value: lite ? 9 : 16 },
-    uDensity: { value: 1 }, uSize: { value: 1 }, uLift: { value: 0 },   // 社区原始地图：星少一些、小一些、飘高一些，不压住楼
+    uDensity: { value: 1 }, uSize: { value: 1 }, uLift: { value: 0 }, uFrom: { value: 0 }, uTo: { value: 0 }, uMix: { value: 1 }, uY0: { value: TILE_TOP },   // 社区原始地图：星少一些、小一些、飘高一些，不压住楼
   };
   const goal = new Array(N).fill(0);
-  let form = null, k = 0;
+  let form = null, k = 0, mFrom = 0, mTo = 0, mMix = 1;
+  const MOTE = { nebula: 1, surface: 2 };
+  // 夜景灯光、注满各有自己的淡入淡出（换画法时交叉着过去）
+  const LK = { value: 0 }, FK = { value: 0 }, LU = { ...U, uK: LK };
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
 
-  // —— 星云 ——
-  const nebula = (() => {
-    const M = lite ? 520 : 1100, pos = [], att = [], seed = [];
+  // —— 星云与声穹：同一群粒子（2026-11-29）——
+  // 每颗粒子属于一处（aA.x），在两种画法里各有一个位置，换画法时沿一道弧飞过去（往上飘一段、绕着自己那一处转半圈再落下），
+  // 先后错开，像一阵风把星尘卷起来再搭成穹。画法编号：0 = 沉在地上（看不见），1 = 星云，2 = 声穹。
+  //  · 星云：每处上空一团星尘（越多越密越亮），相邻两处之间一股细流。
+  //  · 声穹：每处一只压扁的半球（和放音时的声穹 dome.js 同一套比例：半径按量，高 R / (1 + R / 450)），
+  //    粒子排在纬线（每 15° 一圈）和经线（24 道）上，少数撒在泡面上；几只穹叠在一起时，被别的穹包住的那一截不画，
+  //    露在外面的连成一片泡沫。每只穹上有一圈亮带从顶往脚扫，像声音从那一处往外走；壳脚那一圈亮一点。
+  const motes = (() => {
+    const M = lite ? 900 : 2600, pos = [], att = [], seed = [], dom = [];
+    const LAT = [1, 2, 3, 4, 5, 6].map((k) => (k * Math.PI) / 12), LW = LAT.map(Math.sin), LS = LW.reduce((s, v) => s + v, 0);
+    const lattice = (id, skin) => {
+      const r = hash(id + 31), u = hash(id + 37), v = hash(id + 41);
+      if (skin || r >= 0.86) { dom.push(2, Math.acos(u), v * TAU); return; }
+      if (r < 0.5) { let s = u * LS, k = 0; while (k < 5 && s > LW[k]) s -= LW[k++]; dom.push(0, LAT[k], v * TAU); return; }
+      dom.push(1, v * (Math.PI / 2), (Math.floor(u * 24) / 24) * TAU);
+    };
     let id = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++, id++) {
       // 单位高斯的偏移；rank 决定这一颗在多大的量时出现（量越大出现的越多）
       pos.push(gauss(id), gauss(id + 0.5), gauss(id + 0.25));
       att.push(i, hash(id + 9), 0);
       seed.push(hash(id + 17));
+      lattice(id, false);
     }
-    // 流：每个地方连到离它最近的两处，一股细细的星尘在两处之间来回走（两处都有量时才出现）
+    // 流：每个地方连到离它最近的两处，一股细细的星尘在两处之间来回走（两处都有量时才出现）；在声穹里它们撒在泡面上
     const edges = new Set();
     for (let i = 0; i < N; i++) {
       const near = P.map((q, j) => [j, q.distanceTo(P[i])]).filter((x) => x[0] !== i).sort((a, b) => a[1] - b[1]).slice(0, 2);
@@ -101,49 +118,90 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     const F = lite ? 90 : 180;
     for (const e of edges) {
       const [i, j] = e.split(',').map(Number);
-      for (let q = 0; q < F; q++, id++) { pos.push(gauss(id) * 0.35, gauss(id + 0.5) * 0.35, j); att.push(i, hash(id + 9), 1); seed.push(hash(id + 17)); }
+      for (let q = 0; q < F; q++, id++) { pos.push(gauss(id) * 0.35, gauss(id + 0.5) * 0.35, j); att.push(i, hash(id + 9), 1); seed.push(hash(id + 17)); lattice(id, true); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('aA', new THREE.Float32BufferAttribute(att, 3));
     g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
+    g.setAttribute('aD', new THREE.Float32BufferAttribute(dom, 3));
+    const nebA = (1100 / M) ** 0.6;   // 粒子比原来的星云多：每颗暗一点，整团亮度不变
     const mat = pointsMat(U, /* glsl */ `
-      attribute vec3 aA; attribute float aSeed; uniform float uH[NP]; uniform float uMaxPx, uDensity, uSize, uLift;
+      attribute vec3 aA, aD; attribute float aSeed; uniform float uH[NP]; uniform float uMaxPx, uDensity, uSize, uLift, uFrom, uTo, uMix, uY0;
       varying vec3 vCol; varying float vA;
       float roofOf(int i) { float h = 0.0; for (int k = 0; k < NP; k++) if (k == i) h = uH[k]; return h; }
-      void main() {
-        int i = int(aA.x + 0.5); float rank = aA.y; bool flow = aA.z > 0.5;
-        vec3 off = position; vec3 col; float w; vec3 p;
-        vec2 Pi; vec3 Ci; float Wi; site(i, Pi, Wi, Ci); float Hi = roofOf(i);
-        if (!flow) {
-          w = Wi;
-          float R = 22.0 + 64.0 * sqrt(w);
+      float domeR(float w) { return 34.0 + 150.0 * w; }
+      float domeH(float R) { return R / (1.0 + R / 450.0); }
+      // 1 = 露在外面，0 = 被别的穹包住
+      float bare(vec3 q, int self) {
+        float e = 1e3;
+        for (int k = 0; k < NP; k++) {
+          if (k == self || uW[k] < 0.02) continue;
+          float R = domeR(uW[k]); vec2 d = (q.xz - uP[k]) / R; float y = (q.y - uY0) / domeH(R);
+          e = min(e, dot(d, d) + y * y);
+        }
+        return smoothstep(0.86, 1.0, e);
+      }
+      void nebulaAt(int i, vec2 Pi, float Wi, vec3 Ci, float Hi, out vec3 p, out float a, out vec3 col, out float sz) {
+        vec3 off = position; float rank = aA.y;
+        if (aA.z < 0.5) {
+          float R = 22.0 + 64.0 * sqrt(Wi);
           // 绕自己那一处慢慢转：越靠里转得越快（像一团星云）
           float rr = length(off.xz), ang = uT * (0.06 + 0.05 * aSeed) / (0.5 + rr * 0.35);
           vec2 xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * off.xz;
           p = vec3(Pi.x + xz.x * R, Hi + 26.0 + uLift + R * (0.42 + 0.3 * off.y), Pi.y + xz.y * R);
           p.y += sin(uT * 0.5 + aSeed * 6.28) * 2.0;
           float core = exp(-rr * rr * 0.6);
-          vA = smoothstep(rank, rank + 0.06, w) * (0.35 + 0.65 * core) * (0.45 + 0.55 * w);
-          col = ramp(w * (0.55 + 0.6 * core), Ci);
-          if (uDark > 0.5) col *= 1.0 + 1.5 * core * w;          // 芯里亮过泛光的门槛，夜里会晕开
+          a = smoothstep(rank, rank + 0.06, Wi) * (0.35 + 0.65 * core) * (0.45 + 0.55 * Wi) * ${nebA.toFixed(3)};
+          col = ramp(Wi * (0.55 + 0.6 * core), Ci);
+          if (uDark > 0.5) col *= 1.0 + 1.5 * core * Wi;          // 芯里亮过泛光的门槛，夜里会晕开
+          sz = 6.0 + 5.0 * aSeed;
         } else {
           int j = int(off.z + 0.5);
           vec2 Pj; vec3 Cj; float Wj; site(j, Pj, Wj, Cj); float Hj = roofOf(j);
-          w = min(Wi, Wj);
-          float t = fract(aSeed + uT * (0.012 + 0.02 * rank));
-          vec2 a = Pi, b = Pj; vec2 d = b - a; vec2 nrm = normalize(vec2(-d.y, d.x) + 1e-5);
+          float w = min(Wi, Wj), t = fract(aSeed + uT * (0.012 + 0.02 * rank));
+          vec2 d = Pj - Pi, nrm = normalize(vec2(-d.y, d.x) + 1e-5);
           float bow = sin(t * 3.14159);
-          vec2 xz = mix(a, b, t) + nrm * (off.x * 18.0 + bow * 14.0 * (aSeed - 0.5));
-          float y = mix(Hi, Hj, t) + 30.0 + uLift + bow * (18.0 + 30.0 * w) + off.y * 8.0;
-          p = vec3(xz.x, y, xz.y);
-          vA = smoothstep(rank, rank + 0.1, w * 1.4) * 0.55 * bow;
+          vec2 xz = mix(Pi, Pj, t) + nrm * (off.x * 18.0 + bow * 14.0 * (aSeed - 0.5));
+          p = vec3(xz.x, mix(Hi, Hj, t) + 30.0 + uLift + bow * (18.0 + 30.0 * w) + off.y * 8.0, xz.y);
+          a = smoothstep(rank, rank + 0.1, w * 1.4) * 0.55 * bow;
           col = ramp(w * 0.6, mix(Ci, Cj, t));
+          sz = 5.0;
         }
-        vCol = col;
-        if (aSeed > uDensity) vA = 0.0;                          // 疏密：只留前 uDensity 那么多颗
+        if (aSeed > uDensity) a = 0.0;                          // 疏密：只留前 uDensity 那么多颗
+        sz *= uSize;
+      }
+      void domeAt(int i, vec2 Pi, float Wi, vec3 Ci, out vec3 p, out float a, out vec3 col, out float sz) {
+        float R = domeR(Wi), H = domeH(R), kind = aD.x, th = aD.y, ph = aD.z + uT * 0.025;
+        p = vec3(Pi.x + R * sin(th) * sin(ph), uY0 + H * cos(th), Pi.y - R * sin(th) * cos(ph));
+        float scan = exp(-pow((th / 1.5708 - fract(uT * 0.21 + float(i) * 0.37)) * 8.0, 2.0));
+        float foot = smoothstep(1.42, 1.5708, th) * step(kind, 0.5);
+        float line = kind < 0.5 ? 0.8 : kind < 1.5 ? 0.55 : 0.14;
+        a = smoothstep(0.015, 0.06, Wi) * bare(p, i) * (line + (kind < 1.5 ? 0.9 : 0.35) * scan + 0.6 * foot) * (0.6 + 0.4 * Wi);
+        col = ramp(0.25 + 0.75 * Wi, Ci) * (uDark > 0.5 ? 1.0 + 1.5 * scan + 0.9 * foot : 1.0);
+        sz = kind < 1.5 ? 4.6 + 1.6 * foot : 3.6;
+      }
+      void formAt(float f, int i, vec2 Pi, float Wi, vec3 Ci, float Hi, out vec3 p, out float a, out vec3 col, out float sz) {
+        if (f < 0.5) { p = vec3(Pi.x + position.x * 14.0, uY0, Pi.y + position.z * 14.0); a = 0.0; col = ramp(0.3, Ci); sz = 3.0; }
+        else if (f < 1.5) nebulaAt(i, Pi, Wi, Ci, Hi, p, a, col, sz);
+        else domeAt(i, Pi, Wi, Ci, p, a, col, sz);
+      }
+      void main() {
+        int i = int(aA.x + 0.5);
+        vec2 Pi; vec3 Ci; float Wi; site(i, Pi, Wi, Ci); float Hi = roofOf(i);
+        vec3 pA, pB, cA, cB; float aA0, aB0, sA, sB;
+        formAt(uFrom, i, Pi, Wi, Ci, Hi, pA, aA0, cA, sA);
+        formAt(uTo, i, Pi, Wi, Ci, Hi, pB, aB0, cB, sB);
+        // 换画法：先后错开（种子早的先走），走的时候沿一道弧：往上飘、绕着自己那一处转半圈
+        float d0 = fract(aSeed * 3.7) * 0.42, e = smoothstep(d0, d0 + 0.58, uMix), arc = sin(3.14159 * e);
+        vec3 p = mix(pA, pB, e);
+        float ang = arc * (0.9 + 0.9 * fract(aSeed * 11.0)) * (fract(aSeed * 7.0) > 0.5 ? 1.0 : -1.0);
+        p.xz = Pi + mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * (p.xz - Pi);
+        p.y += arc * (30.0 + 70.0 * fract(aSeed * 13.0));
+        vA = mix(aA0, aB0, e) + arc * 0.35 * max(aA0, aB0);
+        vCol = mix(cA, cB, e) * (uDark > 0.5 ? 1.0 + 0.9 * arc : 1.0);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = vA <= 0.0 ? 0.0 : clamp((flow ? 5.0 : 6.0 + 5.0 * aSeed) * uSize * uScale / -mv.z, 1.5, uMaxPx * uSize);
+        gl_PointSize = vA <= 0.001 ? 0.0 : clamp(mix(sA, sB, e) * uScale / -mv.z, 1.4, uMaxPx * uSize);
         gl_Position = projectionMatrix * mv;
       }`);
     const pts = new THREE.Points(g, mat);
@@ -177,7 +235,7 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
-    const mat = pointsMat(U, /* glsl */ `
+    const mat = pointsMat(LU, /* glsl */ `
       attribute float aSeed; uniform float uMaxPx; varying vec3 vCol; varying float vA;
       void main() {
         vec3 c; float b = field(position.xz, 62.0, c);
@@ -198,53 +256,6 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     return pts;
   })();
 
-  // —— 曲面：校园轮廓里的一张点阵，悬在最高的楼顶上方 ——
-  const ringPts = (() => { const r = campus.campus[0], v = [];   // campus.campus 是环的数组，第 0 个是外轮廓
- for (let i = 0; i < r.length; i += 2) v.push([m(r[i]), -m(r[i + 1])]); return v; })();
-  const inside = (x, z) => { let c = false; for (let i = 0, j = ringPts.length - 1; i < ringPts.length; j = i++) { const [xi, zi] = ringPts[i], [xj, zj] = ringPts[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
-  const topRoof = Math.max(...campus.buildings.map((b) => b.h)) * EX + TILE_TOP;
-  U.uBase.value = topRoof + 16;
-  U.uAmp.value = 150;
-  const surface = (() => {
-    const xs = ringPts.map((p) => p[0]), zs = ringPts.map((p) => p[1]);
-    const step = lite ? 11 : 7.5, pos = [];
-    for (let x = Math.min(...xs); x <= Math.max(...xs); x += step) for (let z = Math.min(...zs); z <= Math.max(...zs); z += step) if (inside(x, z)) pos.push(x, 0, z);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const mat = pointsMat(U, /* glsl */ `
-      uniform float uBase, uAmp, uMaxPx; varying vec3 vCol; varying float vA;
-      void main() {
-        vec3 c; float b = field(position.xz, 78.0, c);
-        float y = uBase + uAmp * b + sin(position.x * 0.021 + uT * 0.55) * cos(position.z * 0.019 + uT * 0.42) * (1.2 + 3.0 * b);
-        // 等高处的点亮一点：点连成一圈圈等高线
-        float iso = 1.0 - smoothstep(0.0, 0.07, abs(fract(b * 7.0 + 0.5) - 0.5));
-        vA = (0.1 + 0.9 * smoothstep(0.02, 0.55, b)) * (0.75 + 0.6 * iso * step(0.04, b));
-        vCol = ramp(b, c) * (uDark > 0.5 ? 1.0 + 0.9 * iso * b + 1.2 * b * b : 1.0);
-        vec4 mv = modelViewMatrix * vec4(position.x, y, position.z, 1.0);
-        gl_PointSize = clamp((4.0 + 4.0 * b) * uScale / -mv.z, 1.2, uMaxPx);
-        gl_Position = projectionMatrix * mv;
-      }`);
-    const pts = new THREE.Points(g, mat);
-    pts.frustumCulled = false;
-    pts.renderOrder = 6;
-    return pts;
-  })();
-  // 曲面上的峰对着哪栋楼：每处一根细线从楼顶连到曲面
-  const stems = (() => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(N * 6), 3));
-    const mat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false });
-    const l = new THREE.LineSegments(g, mat);
-    l.frustumCulled = false;
-    l.renderOrder = 6;
-    return l;
-  })();
-  const surfY = (i) => {   // 曲面在第 i 处的高度（和着色器同一个公式，不带波纹）
-    let s = 0;
-    for (let j = 0; j < N; j++) { const d2 = P[i].distanceToSquared(P[j]); s += U.uW.value[j] * Math.exp(-d2 / (2 * 78 * 78)); }
-    return U.uBase.value + U.uAmp.value * (1 - Math.exp(-1.5 * s));
-  };
-
   // —— 注满：每栋地点楼外面套一层略大一圈的「玻璃」，从底往上亮到它的量 ——
   const fill = (() => {
     const grp = new THREE.Group();
@@ -260,7 +271,7 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
       geo.rotateX(-Math.PI / 2);
       const H = b.h * EX;
       const mat = new THREE.ShaderMaterial({
-        uniforms: { uCol: { value: new THREE.Color() }, uF: { value: 0 }, uH: { value: H }, uDark: U.uDark, uK: U.uK, uT: U.uT },
+        uniforms: { uCol: { value: new THREE.Color() }, uF: { value: 0 }, uH: { value: H }, uDark: U.uDark, uK: FK, uT: U.uT },
         vertexShader: 'varying float vY; varying vec3 vN; void main(){ vY = position.y; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: /* glsl */ `
           uniform vec3 uCol; uniform float uF, uH, uDark, uK, uT; varying float vY; varying vec3 vN;
@@ -285,12 +296,13 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     return { grp, items };
   })();
 
-  const parts = { nebula, lights, surface, fill: fill.grp };
-  group.add(nebula, lights, surface, stems, fill.grp);
+  group.add(motes, lights, fill.grp);
 
   /** 新的目标：values Map(pid → 数)，colors Map(pid → '#hex' 或 null)。form 为 null = 收起来。 */
   function set({ form: f, values, colors = null, metric = 'count', dark = true, plain = false }) {
     form = f;
+    const c = MOTE[f] ?? 0;
+    if (c !== mTo) { mFrom = mMix < 0.5 ? mFrom : mTo; mTo = c; mMix = 0; }
     // 原始地图（社区默认）：星云只是「这里有人」的气氛，不是数据图——疏一些、小一些、飘到楼顶上面
     U.uDensity.value = plain ? (dark ? 0.42 : 0.3) : 1;
     U.uSize.value = plain ? 0.8 : 1;
@@ -302,9 +314,8 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     U.uMood.value = metric === 'mood' ? 1 : 0;
     U.uDark.value = dark ? 1 : 0;
     const blend = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-    for (const o of [nebula, lights, surface]) { if (o.material.blending !== blend) { o.material.blending = blend; o.material.needsUpdate = true; } }
+    for (const o of [motes, lights]) { if (o.material.blending !== blend) { o.material.blending = blend; o.material.needsUpdate = true; } }
     for (const it of fill.items) if (it) { if (it.mat.blending !== blend) { it.mat.blending = blend; it.mat.needsUpdate = true; } it.mat.uniforms.uCol.value.copy(U.uC.value[it.i]); if (metric !== 'mood') it.mat.uniforms.uCol.value.set(rp[2]); }
-    stems.material.color.set(dark ? '#DCE3F5' : '#3A4560');
   }
   /** 每帧：权重往目标靠、渐显渐隐、时间、点的像素尺度。 */
   function step(dt, { camera, height, pixelRatio, reduced }) {
@@ -318,14 +329,15 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     for (let i = 0; i < N; i++) U.uW.value[i] += (goal[i] - U.uW.value[i]) * a;
     if (!reduced) U.uT.value += dt;
     U.uScale.value = (height * pixelRatio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    for (const [name, o] of Object.entries(parts)) o.visible = form === name || (!form && o.visible);
-    stems.visible = surface.visible;
-    if (stems.visible) {
-      const arr = stems.geometry.attributes.position.array;
-      for (let i = 0; i < N; i++) { const y1 = surfY(i), on = U.uW.value[i] > 0.02; arr.set([P[i].x, roof[i] + 2, P[i].y, P[i].x, on ? y1 : roof[i] + 2, P[i].y], i * 6); }
-      stems.geometry.attributes.position.needsUpdate = true;
-      stems.material.opacity = 0.45 * k;
-    }
+    // 星云 ⇄ 声穹：粒子飞过去（2.2 秒）；夜景灯光、注满各自淡入淡出
+    mMix = reduced ? 1 : Math.min(1, mMix + dt / 2.2);
+    U.uFrom.value = mFrom; U.uTo.value = mTo; U.uMix.value = mMix;
+    motes.visible = !(mTo === 0 && (mMix >= 1 || mFrom === 0));
+    const fa = reduced ? 1 : 1 - Math.exp(-dt / 0.35);
+    LK.value += ((form === 'lights' ? k : 0) - LK.value) * fa;
+    FK.value += ((form === 'fill' ? k : 0) - FK.value) * fa;
+    lights.visible = LK.value > 0.003;
+    fill.grp.visible = FK.value > 0.003;
     if (fill.grp.visible) for (const it of fill.items) {
       if (!it) continue;
       const target = U.uW.value[it.i] > 0.001 ? it.H * (0.06 + 0.94 * U.uW.value[it.i]) : 0.001;
@@ -338,7 +350,7 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     if (i < 0) return null;
     const w = U.uW.value[i];
     if (form === 'nebula') return roof[i] + 26 + (22 + 64 * Math.sqrt(w)) * 0.95;
-    if (form === 'surface') return surfY(i) + 10;
+    if (form === 'surface') { const R = 34 + 150 * w; return TILE_TOP + R / (1 + R / 450) + 10; }   // 穹顶（和着色器的 domeR / domeH 一样）
     if (form === 'fill') return roof[i] + 8;
     if (form === 'lights') return roof[i] + 10;
     return null;

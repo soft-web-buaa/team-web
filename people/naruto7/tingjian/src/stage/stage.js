@@ -234,7 +234,7 @@ export function setInset(px, bottom = 0) {
 /** pins：Map(placeId → [{ id, mine, age }])，按时间从早到晚。 */
 export function setPins(pins) { S.pins = pins; shadowDirty = true; if (built) paintPins(); }
 /** 数据地图。d = { form, metric, stats: Map(placeId → 统计), values: Map(placeId → 数), hour } 或 null（回到原始地图）。
- *  星云、夜景、曲面、注满是三维的（datafx.js）；热力、等高线、年轮、钟面画在地面贴图上。换画法时俯仰角跟着变（地面上的图要俯看）。 */
+ *  星云、夜景、声穹、注满是三维的（datafx.js；星云和声穹是同一群粒子）；热力、等高线、年轮、钟面画在地面贴图上。换画法时俯仰角跟着变（地面上的图要俯看）。 */
 const FX_FORMS = new Set(['nebula', 'lights', 'surface', 'fill']);
 const GROUND_FORMS = new Set(['heat', 'contour', 'rings', 'clock']);
 export function setData(d) {
