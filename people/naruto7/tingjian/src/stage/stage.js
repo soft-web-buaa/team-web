@@ -125,7 +125,9 @@ function next(now) {
 function stepShot(now) {
   if (!shot) return;
   const s = shot.segs[shot.i];
-  const k = Math.min(1, (now - shot.t0) / s.dur), e = (ease[s.ease] || ease.inOut)(k);
+  // k 要夹在 0–1：play() 用 performance.now() 记 t0，下一帧 rAF 给的时间戳可能比它早几十毫秒；
+  // dur 很短（深链进站、quick 揭幕的 1 毫秒）时 k 会到 −30，缓动放大到 −3 万，镜头距离成了无穷大、位置成了 NaN，整帧画不出来（「点进楼后楼消失」）
+  const k = Math.min(1, Math.max(0, (now - shot.t0) / s.dur)), e = (ease[s.ease] || ease.inOut)(k);
   if (s.live) s.target = s.to();          // 目标在动（楼正在被提起来）：每帧重算
   const look = s.look === 'early' ? 1 - Math.pow(1 - Math.min(1, e / 0.35), 3) : s.look === 'late' ? Math.pow(Math.max(0, (e - 0.65) / 0.35), 3) : e;
   applyPose(mixPose(shot.from, s.target, e, { look }));
