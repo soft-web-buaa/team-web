@@ -2,12 +2,15 @@
 // 屏风（玄关）：四扇屏，每一扇是一天里的一个钟点（晨、午、昏、夜），颜色就是网站在那个钟点的颜色。此刻所在的那一扇亮着。
 // 正中一张盘、一句主句、一颗「按住　听」。按住时放一段真史料（口述北航 3 @ 0:43），刻纹在盘上一圈圈刻出来；
 // 松手或听完，屏风折起、向两边推开，同一段声音落到留声机的刻槽里，镜头从刻槽一镜拉出整台唱机（DESIGN.md §2）。
+// 2026-11-30 组长：屏风要第一眼镇住、提质感、和项目风格统一——四扇改成黑漆屏心 + 黄铜屏框 + 每扇一枝螺钿（stage/lacquer.js，
+// 和盘面螺钿镜同一个薄膜干涉公式），鼠标一动贝片流光；按住听时贝片跟着那段口述的响度亮。四扇的钟点和字照旧，叠在漆面上。
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { leafPalette, LEAF_ZONES, css, clock } from '../lib/clock.js';
 import { ui } from '../lib/ui.js';
 import { L, play } from '../lib/library.js';
 import * as stage from '../stage/stage.js';
 import { TURN, R0, R1, PITCH } from '../kesheng/web/groove.js';
+import { mountLacquer } from '../stage/lacquer.js';
 
 const emit = defineEmits(['enter']);
 const LEAF = [
@@ -16,10 +19,12 @@ const LEAF = [
   { h: 18.4, word: '昏', hour: '十八时', line: '二〇〇八年八月，体育馆里的十秒。', src: '奥运举重 · 赛场实况', range: [16, 20] },
   { h: 23, word: '夜', hour: '二十三时', line: '今天，你在听。', src: '此刻', range: [20, 29] },
 ];
-// 每扇屏的底色渐变和三段字的墨色一起挑（clock.js leafPalette）：昏那一扇上亮下暗，顶上用深墨、竖排和出处用白，每段都过 4.5:1
+// 每扇屏的钟点色（clock.js leafPalette）：现在屏心是黑漆（lacquer.js），钟点色只在每扇顶上透一层薄薄的天光（像漆屏上方映着那个钟点的窗），
+// 往下淡进漆里；字一律用纸色和示波黄，在黑漆上读得清
 const leaves = computed(() => LEAF.map((x) => {
   const p = leafPalette(x.h, LEAF_ZONES[ui.narrow ? 'phone' : 'desk']);
-  return { ...x, style: { background: `linear-gradient(180deg, ${css(p.bg0)} ${p.a * 100}%, ${css(p.bg1)} ${p.b * 100}%)`, '--ink-top': css(p.ink.top), '--ink-line': css(p.ink.line), '--ink-src': css(p.ink.src || p.ink.line) } };
+  const a = (c, k) => `rgb(${c.map(Math.round).join(' ')} / ${k})`;
+  return { ...x, style: { background: `linear-gradient(180deg, ${a(p.bg0, 0.5)} 0%, ${a(p.bg1, 0.16)} 26%, rgb(0 0 0 / 0) 46%)`, '--ink-top': '#F1ECE1', '--ink-line': 'rgb(241 236 225 / .9)', '--ink-src': 'rgb(230 190 58 / .85)' } };
 }));
 const nowLeaf = computed(() => { const h = clock.now < 5 ? clock.now + 24 : clock.now; return LEAF.findIndex((x) => h >= x.range[0] && h < x.range[1]); });
 
@@ -27,7 +32,8 @@ const CLIP = 'arc-oral-ep3-043';
 const entry = computed(() => (L.ready ? L.entries.find((e) => e.id === CLIP) : null));
 const state = ref('idle');    // idle / loading / listen
 const said = ref(false);
-const cv = ref(null);
+const cv = ref(null), lq = ref(null);
+let lacquer = null;
 let t0 = 0, raf = 0, keyMode = false;
 const SECS = 10;
 
@@ -44,6 +50,7 @@ async function start() {
 function go(quick = false) {
   if (state.value === 'gone') return;
   state.value = 'gone';
+  if (lacquer) lacquer.set({ gone: 1 });
   emit('enter', { quick });
 }
 function down(ev) { if (ev.button !== 0) return; ev.preventDefault(); keyMode = false; start(); }
@@ -113,14 +120,19 @@ function draw() {
   g.fillText('KS-ARC-009', cx, cy + lr * 0.2);
   g.fillStyle = '#E6BE3A';
   g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
+  if (lacquer && env && elapsed > 0) { let mx = 1e-6; for (let i = 0; i < Math.min(env.length, SECS * 50); i++) mx = Math.max(mx, env[i]); lacquer.set({ level: Math.pow((env[Math.floor(elapsed * 50)] || 0) / mx, 0.8) }); }
   if (state.value === 'listen' && elapsed >= SECS - 0.05) go();
 }
-onMounted(() => { raf = requestAnimationFrame(draw); });
-onBeforeUnmount(() => cancelAnimationFrame(raf));
+onMounted(() => {
+  raf = requestAnimationFrame(draw);
+  try { lacquer = lq.value && mountLacquer(lq.value, { leaves: ui.narrow ? 2 : 4, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }); } catch { lacquer = null; }
+});
+onBeforeUnmount(() => { cancelAnimationFrame(raf); if (lacquer) lacquer.stop(); });
 </script>
 
 <template>
   <section class="screen" :class="{ 'is-gone': state === 'gone' }" aria-label="屏风：听见校园">
+    <canvas ref="lq" class="lacquer" aria-hidden="true"></canvas>
     <div class="leaves" aria-hidden="true">
       <div v-for="(f, i) in leaves" :key="f.word" class="leaf" :class="{ now: i === nowLeaf }" :style="{ ...f.style, '--i': i }">
         <div class="leaf-top"><b class="w">{{ f.word }}</b><i>{{ f.hour }}</i></div>
@@ -146,7 +158,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 
 <style scoped>
 .screen { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; perspective: 1600px; overflow: hidden; }
-.leaves { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: #07080B; }
+.lacquer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .9s ease .2s; }
+.is-gone .lacquer { opacity: 0; }
+.leaves { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: transparent; }
 .leaf { position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 34px 0 30px; transform-origin: var(--o, left) center;
   transition: transform 1.15s cubic-bezier(.65, 0, .35, 1) calc(var(--i) * 40ms), opacity .9s ease calc(.25s + var(--i) * 40ms); }
 .leaf:nth-child(odd) { --o: left; }
@@ -163,12 +177,13 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 .leaf.now { box-shadow: inset 0 0 0 1px rgb(230 190 58 / .55); }
 .leaf .here { position: absolute; left: 50%; bottom: 14px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--scope); box-shadow: 0 0 0 4px rgb(230 190 58 / .25); }
 .center { position: relative; z-index: 2; display: grid; justify-items: center; text-align: center; padding: 40px 36px 34px; width: min(560px, calc(50vw - 90px));
-  background: radial-gradient(closest-side, var(--paper) 62%, rgb(0 0 0 / 0)); color: var(--ink); transition: opacity .5s, transform 1s cubic-bezier(.65, 0, .35, 1); }
+  /* 正中一面漆圆光：比屏心深一点的黑漆、一圈细黄铜，字用纸色——和四扇是同一块漆，不是一张纸贴上去 */
+  background: radial-gradient(closest-side, rgb(7 8 12 / .96) 70%, rgb(7 8 12 / .7) 86%, rgb(0 0 0 / 0)); color: #F1ECE1; --ink: #F1ECE1; --ink-2: rgb(241 236 225 / .72); --line: rgb(201 174 114 / .5); transition: opacity .5s, transform 1s cubic-bezier(.65, 0, .35, 1); }
 .disc { width: 232px; height: 232px; border-radius: 50%; box-shadow: 0 22px 40px -18px rgb(0 0 0 / .7); }
 .main { font: 400 clamp(28px, 2.8vw, 40px)/1.35 var(--f-show); letter-spacing: .08em; margin: 26px 0 12px; }
 .sub { font: 15px/1.8 var(--f-ui); color: var(--ink-2); margin: 0 0 22px; max-width: 26em; min-height: 3.6em; transition: opacity .6s; }
 .sub.on { font: 18px/1.7 var(--f-show); color: var(--ink); letter-spacing: .04em; }
-.hold { display: inline-flex; align-items: center; gap: 12px; height: 54px; padding: 0 26px 0 18px; border-radius: 999px; border: 0; background: var(--ink); color: var(--paper);
+.hold { display: inline-flex; align-items: center; gap: 12px; height: 54px; padding: 0 26px 0 18px; border-radius: 999px; border: 0; background: linear-gradient(180deg, #D9BE7E, #A9864A); color: #14110C; box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 16px 30px -14px rgb(0 0 0 / .8);
   font: 17px/1 var(--f-show); letter-spacing: .16em; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 16px 30px -14px rgb(0 0 0 / .6); transition: transform .15s; }
 .hold:active { transform: scale(.97); }
 .hold[disabled] { opacity: .5; cursor: progress; }
