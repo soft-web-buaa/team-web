@@ -20,7 +20,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
 let controls = null, canvas = null, labelsEl = null;
 let built = false, revealed = false, lite = false, warmed = false;
-const cb = { place: () => {}, zone: () => {}, empty: () => {}, clip: () => {}, state: () => {} };
+const cb = { place: () => {}, zone: () => {}, empty: () => {}, clip: () => {}, state: () => {}, end: () => {} };
 export const on = (k, f) => { cb[k] = f; };
 
 // ====================================================================================
@@ -1081,7 +1081,7 @@ function frame(now) {
   if (current && !cut) {
     play = position();
     // 放一遍就停（组长 2026-11-26）：唱针走到这一段的末尾，电机断电，盘靠惯性停在后面的空槽里；绕回开头也算放完
-    if (motorOn && !grab && (play >= current.seconds || play < lastPlay - current.dur * 0.5)) setMotor(false, true);
+    if (motorOn && !grab && (play >= current.seconds || play < lastPlay - current.dur * 0.5)) { setMotor(false, true); cb.end(current.e.id); }
     lastPlay = play;
     spin = ((TAU * play) / TURN) % TAU;
     u.uPlay.value = play;

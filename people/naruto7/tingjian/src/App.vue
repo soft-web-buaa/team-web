@@ -7,6 +7,8 @@ import { NAV } from './router.js';
 import * as stage from './stage/stage.js';
 import { L, init as initLib, say, play, isPublic, unread } from './lib/library.js';
 import { ui } from './lib/ui.js';
+import { clock, backToNow } from './lib/clock.js';
+import { Q } from './lib/albums.js';
 import ClockFace from './components/ClockFace.vue';
 import Deck from './components/Deck.vue';
 import Press from './components/Press.vue';
@@ -47,6 +49,12 @@ stage.on('zone', (zid) => {
 });
 stage.on('empty', () => { if (route.name === 'place') router.push('/'); });
 stage.on('clip', (c) => { ui.clip = c; });
+// 一张放完：整站的天色是跟着它拨过去的，停一会儿自己回到此刻（队列和「那一晚」自己管钟）
+let backT = 0;
+stage.on('end', () => {
+  clearTimeout(backT);
+  backT = setTimeout(() => { if (clock.source === 'clip' && !Q.list.length && !(stage.clip() && stage.clip().playing)) backToNow(2400); }, 2500);
+});
 
 // 屏风折起来要 1.2 秒：舞台的镜头同时开始拉出，折完再把屏风拿掉、纸和按钮浮上来
 const folding = ref(false);
