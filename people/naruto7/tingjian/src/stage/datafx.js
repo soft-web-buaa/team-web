@@ -1,5 +1,5 @@
 // 听见校园 · 数据地图的三维画法（2026-11-26 重做，组长与组员的意见：要三维的波峰波谷、星云、像卫星拍的夜景灯光、楼本身也要有表示）。
-//   nebula  星云：每个地方上空一团星尘，留得越多越密、越亮、越艳；相邻的几团之间有细细的一股在流（点在形状之间流动，学《涌现》的表达）
+//   nebula  星云：每个地方上空一团星尘，留得越多越密、越亮、越艳；真有人同一晚先后录过的两处之间，一股星尘顺着那条路流（学《涌现》的表达）
 //   lights  夜景灯光：校园压暗，路和楼的轮廓上撒灯点，越热闹的地方灯越密越亮（像卫星夜里拍的城市）
 //   surface 声穹：每处一只点阵的穹（放音时的声穹冻住了），半径按量；几只叠成一片泡沫。和星云是同一群粒子，换画法时飞过去
 //   fill    注满：地点楼像量杯一样从底往上亮到它的量，顶上一道亮边
@@ -88,43 +88,42 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
   // —— 星云与声穹：同一群粒子（2026-11-29）——
   // 每颗粒子属于一处（aA.x），在两种画法里各有一个位置，换画法时沿一道弧飞过去（往上飘一段、绕着自己那一处转半圈再落下），
   // 先后错开，像一阵风把星尘卷起来再搭成穹。画法编号：0 = 沉在地上（看不见），1 = 星云，2 = 声穹。
-  //  · 星云：每处上空一团星尘（越多越密越亮），相邻两处之间一股细流。
+  //  · 星云：每处上空一团星尘（越多越密越亮）；真实采集里同一个人同一晚先后录过的两处之间，一股细流从先录的流向后录的。
   //  · 声穹：每处一只压扁的半球（和放音时的声穹 dome.js 同一套比例：半径按量，高 R / (1 + R / 450)），
   //    粒子排在纬线（每 15° 一圈）和经线（24 道）上，少数撒在泡面上；几只穹叠在一起时，被别的穹包住的那一截不画，
   //    露在外面的连成一片泡沫。每只穹上有一圈亮带从顶往脚扫，像声音从那一处往外走；壳脚那一圈亮一点。
   const motes = (() => {
-    const M = lite ? 900 : 2600, pos = [], att = [], seed = [], dom = [];
+    const M = lite ? 900 : 2600, F = lite ? 200 : 420;
     const LAT = [1, 2, 3, 4, 5, 6].map((k) => (k * Math.PI) / 12), LW = LAT.map(Math.sin), LS = LW.reduce((s, v) => s + v, 0);
-    const lattice = (id, skin) => {
-      const r = hash(id + 31), u = hash(id + 37), v = hash(id + 41);
-      if (skin || r >= 0.86) { dom.push(2, Math.acos(u), v * TAU); return; }
-      if (r < 0.5) { let s = u * LS, k = 0; while (k < 5 && s > LW[k]) s -= LW[k++]; dom.push(0, LAT[k], v * TAU); return; }
-      dom.push(1, v * (Math.PI / 2), (Math.floor(u * 24) / 24) * TAU);
+    /** 粒子：每处 M 颗；再加每条真实路线上一股（routes：[[起, 止, 走过几次]]，地点下标，按录音先后从起流向止）。路线变了整个重建。 */
+    const build = (routes) => {
+      const pos = [], att = [], seed = [], dom = [];
+      const lattice = (id, skin) => {
+        const r = hash(id + 31), u = hash(id + 37), v = hash(id + 41);
+        if (skin || r >= 0.86) { dom.push(2, Math.acos(u), v * TAU); return; }
+        if (r < 0.5) { let w = u * LS, k = 0; while (k < 5 && w > LW[k]) w -= LW[k++]; dom.push(0, LAT[k], v * TAU); return; }
+        dom.push(1, v * (Math.PI / 2), (Math.floor(u * 24) / 24) * TAU);
+      };
+      let id = 0;
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++, id++) {
+        // 单位高斯的偏移；rank 决定这一颗在多大的量时出现（量越大出现的越多）
+        pos.push(gauss(id), gauss(id + 0.5), gauss(id + 0.25));
+        att.push(i, hash(id + 9), 0);
+        seed.push(hash(id + 17));
+        lattice(id, false);
+      }
+      // 在声穹里，路上的这些撒在起点那只穹的泡面上
+      for (const [i, j, n] of routes) {
+        for (let q = 0; q < F * Math.min(3, n); q++, id++) { pos.push(gauss(id) * 0.35, gauss(id + 0.5) * 0.35, j); att.push(i, hash(id + 9), 1); seed.push(hash(id + 17)); lattice(id, true); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('aA', new THREE.Float32BufferAttribute(att, 3));
+      g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
+      g.setAttribute('aD', new THREE.Float32BufferAttribute(dom, 3));
+      return g;
     };
-    let id = 0;
-    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++, id++) {
-      // 单位高斯的偏移；rank 决定这一颗在多大的量时出现（量越大出现的越多）
-      pos.push(gauss(id), gauss(id + 0.5), gauss(id + 0.25));
-      att.push(i, hash(id + 9), 0);
-      seed.push(hash(id + 17));
-      lattice(id, false);
-    }
-    // 流：每个地方连到离它最近的两处，一股细细的星尘在两处之间来回走（两处都有量时才出现）；在声穹里它们撒在泡面上
-    const edges = new Set();
-    for (let i = 0; i < N; i++) {
-      const near = P.map((q, j) => [j, q.distanceTo(P[i])]).filter((x) => x[0] !== i).sort((a, b) => a[1] - b[1]).slice(0, 2);
-      for (const [j] of near) edges.add(i < j ? `${i},${j}` : `${j},${i}`);
-    }
-    const F = lite ? 90 : 180;
-    for (const e of edges) {
-      const [i, j] = e.split(',').map(Number);
-      for (let q = 0; q < F; q++, id++) { pos.push(gauss(id) * 0.35, gauss(id + 0.5) * 0.35, j); att.push(i, hash(id + 9), 1); seed.push(hash(id + 17)); lattice(id, true); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('aA', new THREE.Float32BufferAttribute(att, 3));
-    g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
-    g.setAttribute('aD', new THREE.Float32BufferAttribute(dom, 3));
+    const g = build([]);
     const nebA = (1100 / M) ** 0.6;   // 粒子比原来的星云多：每颗暗一点，整团亮度不变
     const mat = pointsMat(U, /* glsl */ `
       attribute vec3 aA, aD; attribute float aSeed; uniform float uH[NP]; uniform float uMaxPx, uDensity, uSize, uLift, uFrom, uTo, uMix, uY0;
@@ -159,14 +158,17 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
         } else {
           int j = int(off.z + 0.5);
           vec2 Pj; vec3 Cj; float Wj; site(j, Pj, Wj, Cj); float Hj = roofOf(j);
-          float w = min(Wi, Wj), t = fract(aSeed + uT * (0.012 + 0.02 * rank));
+          // 一道拱从先录的那处飞到后录的那处：拱高按两处的距离（远的拱得高），星尘挤在拱心一条窄带里，一阵一阵地涌（像一串脚步）
+          float w = min(Wi, Wj), L = distance(Pi, Pj), t = fract(aSeed + uT * (0.05 + 0.03 * rank) * (260.0 / (L + 120.0)));
           vec2 d = Pj - Pi, nrm = normalize(vec2(-d.y, d.x) + 1e-5);
-          float bow = sin(t * 3.14159);
-          vec2 xz = mix(Pi, Pj, t) + nrm * (off.x * 18.0 + bow * 14.0 * (aSeed - 0.5));
-          p = vec3(xz.x, mix(Hi, Hj, t) + 30.0 + uLift + bow * (18.0 + 30.0 * w) + off.y * 8.0, xz.y);
-          a = smoothstep(rank, rank + 0.1, w * 1.4) * 0.55 * bow;
-          col = ramp(w * 0.6, mix(Ci, Cj, t));
-          sz = 5.0;
+          float bow = sin(t * 3.14159), gust = 0.55 + 0.45 * sin(6.2832 * (t * 3.0 - uT * 0.35));
+          vec2 xz = mix(Pi, Pj, t) + nrm * off.x * (3.0 + 5.0 * bow);
+          p = vec3(xz.x, mix(Hi, Hj, t) + 26.0 + uLift + bow * (40.0 + 0.32 * L) + off.y * (2.0 + 3.0 * bow), xz.y);
+          // 真走过的路：两头都有量就看得见（不按量淡掉），比星云亮一点；越往后录的那头越亮，看得出往哪边走
+          // 金线（示波黄偏白）：星云是紫的一片，路要从里面跳出来
+          a = step(0.01, w) * pow(bow, 0.3) * (0.6 + 0.4 * t) * (0.45 + 0.55 * gust);
+          col = mix(vec3(1.0, 0.78, 0.36), vec3(1.0, 0.95, 0.8), gust) * (uDark > 0.5 ? 3.2 : 0.9);
+          sz = 7.0 + 5.0 * gust;
         }
         if (aSeed > uDensity) a = 0.0;                          // 疏密：只留前 uDensity 那么多颗
         sz *= uSize;
@@ -207,6 +209,7 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     const pts = new THREE.Points(g, mat);
     pts.frustumCulled = false;
     pts.renderOrder = 6;
+    pts.userData.build = build;
     return pts;
   })();
 
@@ -344,6 +347,17 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
       it.mesh.scale.y = Math.max(0.001, target);
     }
   }
+  /** 星云里的路：[[起地点 id, 止地点 id, 走过几次]]。 */
+  let routesKey = '[]';
+  function setRoutes(list) {
+    const ix = new Map(places.map((p, i) => [p.id, i]));
+    const r = (list || []).map(([a, b, n]) => [ix.get(a), ix.get(b), n]).filter(([a, b]) => a != null && b != null && a !== b);
+    const key = JSON.stringify(r);
+    if (key === routesKey) return;
+    routesKey = key;
+    motes.geometry.dispose();
+    motes.geometry = motes.userData.build(r);
+  }
   /** 地名签挂多高（世界坐标 y）。 */
   function tagY(pid) {
     const i = places.findIndex((p) => p.id === pid);
@@ -355,5 +369,5 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     if (form === 'lights') return roof[i] + 10;
     return null;
   }
-  return { set, step, tagY, get form() { return form; }, get k() { return k; } };
+  return { set, step, tagY, setRoutes, get form() { return form; }, get k() { return k; } };
 }

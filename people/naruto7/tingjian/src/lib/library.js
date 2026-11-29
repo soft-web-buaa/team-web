@@ -155,6 +155,13 @@ export function pushToStage() {
   }
   stage.setPins(pins);
   stage.setBands(L.entries.filter((e) => e.semester && !(e.tier === 'real' && e.visibility === 'private')));
+  // 星云里的细流：真实采集里同一个人同一晚先后录过的两处（只认同意上首页的，和「那一晚」同一套）
+  const hops = new Map();
+  for (const ev of evenings()) {
+    const ps = ev.items.map((e) => e.placeId).filter((p, i, a) => p && p !== a[i - 1]);
+    for (let i = 1; i < ps.length; i++) { const k = `${ps[i - 1]}>${ps[i]}`; hops.set(k, (hops.get(k) || 0) + 1); }
+  }
+  stage.setRoutes([...hops].map(([k, n]) => [...k.split('>'), n]));
 }
 /** 社区：每个地点符合 test 的张数。 */
 export function countByPlace(test = () => true) {

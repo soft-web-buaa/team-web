@@ -279,6 +279,8 @@ export function setBands(list) {
   S.leafList = list;
   S.open = S.bands.map((b, i) => S.open[i] || 0);
 }
+/** 星云里的路（那一晚的真实采集，见 library.js 的 evenings）：[[起地点 id, 止地点 id, 走过几次]]。 */
+export function setRoutes(list) { S.routes = list; if (G && G.fx) G.fx.setRoutes(list); }
 export const bands = () => S.bands.map((b) => ({ semester: b.semester, label: b.label, n: b.n }));
 /** 年轮里点一个学期：那一带展开（不换正在放的盘）。null = 跟着正在放的那张。 */
 export function focusSemester(sem) { S.focusSem = sem; }
@@ -1422,6 +1424,7 @@ export async function init(canvasNode, labelsNode, campus) {
     }
   }
   G.fx = createDataFx({ scene: G.scene, campus: G.campus, TILE_TOP, EX, lite });
+  if (S.routes) G.fx.setRoutes(S.routes);
   buildHeroLights();
   controls = new OrbitControls(G.camera, canvas);
   G.camera.far = 20000; G.camera.updateProjectionMatrix();
@@ -1454,7 +1457,7 @@ export async function init(canvasNode, labelsNode, campus) {
     // 走查量构件：地点楼里标了 userData.part 的部件，数个数、数朝上的面有几层高度（台阶）、量外接盒（米）、投到屏幕上的外接框
     part: (pid, name) => partOf(pid, name), partScreen: (pid, name) => partScreen(pid, name), get cam() { const p = poseNow(); return { az: p.az, polar: p.polar, d: p.d }; },
     get splat() { return splatState(); },
-    field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), inlay: () => ({ n: G.inlay.count, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
+    field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), routes: () => S.routes || null, inlay: () => ({ n: G.inlay.count, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
     // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
     get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get plate() { return plateH; },
     rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },
