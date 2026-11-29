@@ -1267,9 +1267,304 @@ function zhulouFront(b, mat) {
   return g;
 }
 
+// —— 校园南路北侧三栋（逸夫科学馆、航空航天博物馆、晨兴音乐厅）：一条街墙，三栋分开雕，共用一套底子 ——
+// 共用的规矩（组长 2026-11-30 定的方向）：改轮廓、投出影子的（半米以上的进退）做成卡纸实体；平面上的花样画线稿，
+// 每米 12 像素、墨线 0.12 米、纸纹，和主楼东立面同一套；颜色在卡纸色系里取；夜里窗跟着钟亮（线稿另出一张窗的遮罩，
+// 亮哪几扇按楼名掷骰子，和别的楼一样不是全亮）。比例从组长自摄的照片量（_素材/{逸夫楼,博物馆,晨兴音乐厅}，照片不进仓库）。
+// 不贴照片：2026-11-30 拿逸夫楼正射试过，夜里那一面是一张调暗的白天照片、窗不亮；竖向放大 1.6 还得把照片拉长 1.3 倍
+const INK = '#24304A', WIN_LAMP = new THREE.Color('#E0B880');
+/** 一栋楼最朝南的那条边当正面：局部 x 沿立面（从外面看自左往右，0 在左端）、y 朝上、z 朝外，墙面在 z=0。put 把局部几何搬到世界里 */
+function faceFrame(b) {
+  const pts = ringM(b.r[0]);
+  let s = null;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, by - ay), ny = -(bx - ax) / L;
+    if (L > 6 && (!s || ny < s.ny)) s = { ax, ay, bx, by, L, ny, nx: (by - ay) / L };
+  }
+  const th = Math.atan2(s.nx, -s.ny), mx = (s.ax + s.bx) / 2, mz = -(s.ay + s.by) / 2;
+  return { L: s.L, pts, put: (g) => g.translate(-s.L / 2, 0, 0).rotateY(th).translate(mx, 0, mz) };
+}
+/** 正面那张线稿：draw(d) 里用米作单位、y 从地面往上。返回贴图材质（白天是线稿，夜里窗的遮罩发光）。
+ * alpha：纸是镂空的（没画的地方透明，看得见后面那一层），用在往外凸的那一层前脸上 */
+function faceCard(wM, hM, wall, key, draw, alpha = false) {
+  const W = Math.min(2048, Math.round(wM * 12)), Hp = Math.round(hM * 12), kx = W / wM, ky = Hp / hM;
+  const mk = () => Object.assign(document.createElement('canvas'), { width: W, height: Hp });
+  const c = mk(), e = mk(), g = c.getContext('2d'), ge = e.getContext('2d');
+  if (!alpha) { g.fillStyle = wall; g.fillRect(0, 0, W, Hp); }
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, Hp);
+  const X = (x) => x * kx, Y = (y) => (hM - y) * ky;
+  let nw = 0, na = 0;
+  const archPath = (ctx, cx, ys, r, y0) => { ctx.moveTo(X(cx - r), Y(y0)); ctx.lineTo(X(cx - r), Y(ys)); ctx.arc(X(cx), Y(ys), r * kx, Math.PI, 0); ctx.lineTo(X(cx + r), Y(y0)); };
+  const d = {
+    g, ge, X, Y, kx, wM, hM, wall, archPath, rnd: () => hrand(key + '拱' + na++),
+    // 挖掉一块（透明）：path(ctx) 在 ctx 上画路径
+    cut: (path) => { g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); path(g); g.fill(); g.restore(); },
+    rect: (x0, y0, x1, y1, col) => { g.fillStyle = col; g.fillRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); },
+    box: (x0, y0, x1, y1, col = INK, w = 0.12) => { g.strokeStyle = col; g.lineWidth = Math.max(1, w * kx); g.strokeRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); },
+    lines: (segs, col = INK, w = 0.12) => { g.strokeStyle = col; g.lineWidth = Math.max(1, w * kx); g.beginPath(); for (const [x0, y0, x1, y1] of segs) { g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); } g.stroke(); },
+    // 窗：玻璃 + 一圈墨线；lit 是夜里亮的几率
+    win: (x0, y0, x1, y1, { glass = '#3B4757', frame = INK, lit = 0.5 } = {}) => {
+      d.rect(x0, y0, x1, y1, glass); d.box(x0, y0, x1, y1, frame);
+      const r = hrand(key + '窗' + nw++);
+      if (r < lit) { ge.fillStyle = `rgba(255,255,255,${(0.5 + 0.5 * r / lit).toFixed(2)})`; ge.fillRect(X(x0), Y(y1), X(x1) - X(x0), Y(y0) - Y(y1)); }
+    },
+    // 拱：圆心 (cx, ys)、半径 r，两条腿落到 y0；fill / stroke 任选，glow 是夜里这一块亮多少
+    arch: (cx, ys, r, y0, { fill, stroke, w = 0.12, glow = 0 } = {}) => {
+      for (const [ctx, on] of [[g, true], [ge, glow > 0]]) {
+        if (!on) continue;
+        ctx.beginPath(); archPath(ctx, cx, ys, r, y0);
+        if (ctx === ge) { ge.fillStyle = `rgba(255,255,255,${glow})`; ge.fill(); continue; }
+        if (fill) { g.fillStyle = fill; g.fill(); }
+        if (stroke) { g.strokeStyle = stroke; g.lineWidth = Math.max(1, w * kx); g.stroke(); }
+      }
+    },
+  };
+  draw(d);
+  g.save(); if (alpha) g.globalCompositeOperation = 'source-atop';      // 纸纹只落在纸上
+  g.globalAlpha = 0.05; g.fillStyle = '#000';
+  for (let i = 0; i < 600; i++) g.fillRect(((i * 7919) % 997) / 997 * W, ((i * 104729) % 991) / 991 * Hp, 6 + (i % 13) * 3, 1);
+  g.restore();
+  const tx = (cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+  const mt = new THREE.MeshStandardMaterial({ map: tx(c), emissiveMap: tx(e), emissive: WIN_LAMP, roughness: 0.85, alphaTest: alpha ? 0.5 : 0 });
+  mt.onBeforeCompile = (sh) => { sh.uniforms.uNight = U.uNight; sh.fragmentShader = 'uniform float uNight;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= uNight;'); };
+  return mt;
+}
+
+// 博物馆南立面（量自 博物馆/立面-南立面_接片.jpg 与 全景-04）：七段 9/20/4/34/4/20/9 %（端部、三道长窗、一列小窗的窄间、门头）；
+// 高度按立面高的比例：基座层顶 0.16、长窗顶 0.86、饰带底 0.887、檐口 0.96。拱照片上是正圆，竖向放大以后仍画正圆、把拱脚拉长，
+// 拱顶留在照片上的 0.656 处；外券宽是立面的 19%（约 11 米）
+function museumDims(L, H) {
+  const R1 = 0.095 * L;
+  return { P: 1.3 * EX, x: [0, 0.09, 0.29, 0.33, 0.67, 0.71, 0.91, 1].map((t) => t * L), yB: 0.16 * H, yT: 0.86 * H, yF: 0.887 * H, yC: 0.96 * H, R1, ys: 0.656 * H - R1, cx: L / 2 };
+}
+function museumFace(d, L, H) {
+  const { P, x, yB, yT, yF, yC, R1, ys, cx } = museumDims(L, H), WOOD = '#6B4B3A';
+  d.rect(0, 0, L, P, '#C3BBA8');
+  d.rect(0, yB - 0.35, L, yB + 0.35, '#E6E0D2');                                            // 基座层顶上一道腰线
+  d.rect(0, yF, L, yC, '#CFC7B6');                                                          // 檐下饰带：一格一格的浅框，再下一排齿饰
+  for (let s = 0.6; s + 3.2 < L; s += 4.0) d.box(s, yF + 0.6, s + 3.2, yC - 1.1, '#A9A190', 0.1);
+  for (let s = 0.2; s < L; s += 0.9) d.rect(s, yC - 0.75, s + 0.45, yC - 0.1, '#B3AB99');
+  d.lines([[0, H - 0.25, L, H - 0.25]], '#A9A190', 0.2);
+  // 端部的浅壁柱（不到半米的进退，画出来：亮边 + 影边）
+  for (const [a, b] of [[0.4, 2.0], [x[1] - 2.0, x[1] - 0.4], [x[6] + 0.4, x[6] + 2.0], [L - 2.0, L - 0.4]]) { d.lines([[a, yB, a, yF]], '#F1ECE1', 0.25); d.lines([[b, yB, b, yF]], '#A9A190', 0.25); }
+  // 两翼：各三道竖向长窗，贯穿上面三层，层间一道深色窗下墙；基座层每道下面一扇小窗
+  for (const [a, b] of [[x[1], x[2]], [x[5], x[6]]]) {
+    const m = (b - a) / 3, sw = m * 0.46, fh = (yT - yB - 0.8) / 3;
+    for (let i = 0; i < 3; i++) {
+      const x0 = a + i * m + (m - sw) / 2;
+      for (let f = 0; f < 3; f++) { const y0 = yB + 0.8 + f * fh; d.win(x0, y0 + 0.9, x0 + sw, y0 + fh); d.rect(x0, y0, x0 + sw, y0 + 0.9, '#4A4F55'); d.lines([[x0 + sw / 2, y0 + 0.9, x0 + sw / 2, y0 + fh]], WOOD, 0.1); }
+      d.win(x0 + sw * 0.15, P + 1.0, x0 + sw * 0.85, yB - 1.0, { lit: 0.3 });
+    }
+  }
+  for (const [a, b] of [[x[2], x[3]], [x[4], x[5]]]) { const fh = (yT - P) / 4; for (let f = 0; f < 4; f++) d.win(a + (b - a) * 0.25, P + f * fh + fh * 0.3, a + (b - a) * 0.75, P + f * fh + fh * 0.75, { lit: 0.4 }); }
+  // 拱洞里（前面立着门头，这一层退在后面 1.1 米）：扇形窗 + 圆徽 + 内拱窗 + 两侧小窗 + 横匾 + 三樘门
+  const ri = R1 * 0.55, yPl = 0.13 * H, yPl1 = 0.185 * H;
+  d.arch(cx, ys, R1, P, { fill: '#2E3742' });
+  const lines = [];
+  for (let k = 1; k < 8; k++) { const a = (Math.PI * k) / 8; lines.push([cx + Math.cos(a) * ri, ys + Math.sin(a) * ri, cx + Math.cos(a) * (R1 - 0.3), ys + Math.sin(a) * (R1 - 0.3)]); }
+  d.arch(cx, ys, R1 - 0.3, ys, { stroke: WOOD, w: 0.15, glow: 0.35 }); d.lines(lines, WOOD, 0.15);
+  d.arch(cx, ys, ri, yPl1, { fill: '#56687A', stroke: WOOD, w: 0.2, glow: 0.8 });
+  const mul = [];
+  for (let xx = cx - ri + 0.9; xx < cx + ri; xx += 0.9) mul.push([xx, yPl1, xx, ys + Math.sqrt(Math.max(0, ri * ri - (xx - cx) ** 2))]);
+  for (let yy = yPl1 + 1.4; yy < ys; yy += 1.4) mul.push([cx - ri, yy, cx + ri, yy]);
+  d.lines(mul, WOOD, 0.1);
+  d.g.fillStyle = '#8C7650'; d.g.beginPath(); d.g.arc(d.X(cx), d.Y(ys + 0.15 * R1), 0.24 * R1 * d.kx, 0, Math.PI * 2); d.g.fill(); d.g.strokeStyle = INK; d.g.lineWidth = 0.12 * d.kx; d.g.stroke();
+  for (const s of [-1, 1]) { const a = cx + s * (ri + 0.35), b = cx + s * (R1 - 0.35), fh = (ys - P) / 5; for (let f = 1; f < 5; f++) d.win(Math.min(a, b), P + f * fh + 0.4, Math.max(a, b), P + (f + 1) * fh - 0.4, { lit: 0.4 }); }
+  d.rect(cx - ri - 0.5, yPl, cx + ri + 0.5, yPl1, '#C9BFA9'); d.box(cx - ri - 0.5, yPl, cx + ri + 0.5, yPl1);
+  const dw = (2 * ri + 1) / 3;
+  for (let k = 0; k < 3; k++) { const x0 = cx - ri - 0.5 + k * dw + 0.3; d.win(x0, P, x0 + dw - 0.6, yPl - 0.3, { glass: '#2A2E33', frame: WOOD, lit: 1 }); }
+}
+
+/** 博物馆立起来的部分：台基、台阶、两侧坡道和扶手、带拱洞的门头、外石券、拱脚线脚、出挑檐口、屋面上门厅的采光体。返回世界坐标的几何 */
+function museumParts(f, H, seed) {
+  const L = f.L, M = museumDims(L, H), out = [], F = NONE_FAC(seed);
+  const stone = paperOf('#DAD3C3', '博物馆石'), base = paperOf('#C3BBA8', '博物馆台基'), dark = new THREE.Color('#5F6873'), rail = new THREE.Color('#7C8289');
+  const put = (g, c, top = c) => out.push(dress(f.put(g), c, top, F));
+  const box = (w, h, dz, x, y, z) => new THREE.BoxGeometry(w, h, dz).translate(x, y + h / 2, z);
+  const ext = (s, depth, z) => new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 24 }).translate(0, 0, z);
+  out.push(dress(slab(offsetRing(f.pts, 1.2), 0, M.P), base, base, F));                     // 整栋坐在 1.3 米高的石台上（竖向乘 EX）
+  const sw = 2 * M.R1 + 4, n = 7;
+  for (let k = 0; k < n; k++) put(box(sw, (M.P * (k + 1)) / n, 0.55, M.cx, 0, 1.2 + (n - k - 0.5) * 0.55), base);
+  for (const s of [-1, 1]) {                                                                  // 坡道贴着台基前沿，从外往里升到台基顶
+    const len = 11, ang = Math.atan2(M.P, len), xc = M.cx + s * (sw / 2 + len / 2 + 0.3), l = len / Math.cos(ang);
+    put(box(l, 0.3, 1.6, 0, -0.15, 0).rotateZ(-s * ang).translate(xc, M.P / 2, 2.0), base);
+    put(box(l, 0.08, 0.08, 0, 1.6, 0).rotateZ(-s * ang).translate(xc, M.P / 2, 2.75), rail);
+  }
+  // 门头：中间那块往外凸 1.1 米，开一个通高的拱洞；外石券再凸 0.45 米。拱洞是卡纸上挖出来的洞，后面那张线稿退在洞里
+  const notch = new THREE.Shape();
+  notch.moveTo(M.x[3], M.P); notch.lineTo(M.cx - M.R1, M.P); notch.lineTo(M.cx - M.R1, M.ys); notch.absarc(M.cx, M.ys, M.R1, Math.PI, 0, true);
+  notch.lineTo(M.cx + M.R1, M.P); notch.lineTo(M.x[4], M.P); notch.lineTo(M.x[4], M.yF); notch.lineTo(M.x[3], M.yF); notch.lineTo(M.x[3], M.P);
+  put(ext(notch, 1.1, 0.15), stone);
+  const r1 = M.R1 + 0.8, band = new THREE.Shape();
+  band.moveTo(M.cx - r1, M.P); band.lineTo(M.cx - r1, M.ys); band.absarc(M.cx, M.ys, r1, Math.PI, 0, true); band.lineTo(M.cx + r1, M.P);
+  band.lineTo(M.cx + M.R1, M.P); band.lineTo(M.cx + M.R1, M.ys); band.absarc(M.cx, M.ys, M.R1, 0, Math.PI, false); band.lineTo(M.cx - M.R1, M.P);
+  put(ext(band, 0.45, 1.25), stone.clone().multiplyScalar(1.04));
+  const wi = (M.x[4] - M.x[3]) / 2 - r1;
+  for (const s of [-1, 1]) put(box(wi, 0.45, 0.4, M.cx + s * (r1 + wi / 2), M.ys - 0.45, 1.45), stone);
+  put(box(L + 1.2, 0.8, 1.5, L / 2, M.yC - 0.8, 0.75), stone.clone().multiplyScalar(1.05));   // 出挑檐口：齿饰画在纸上，檐口的影子落在齿饰上
+  put(box(14, 4, 12, L / 2 - 4, H, -41), dark);                                               // 屋面上那块深色凸起（卫星：偏北、略偏西）
+  put(box(16, 3, 1.2, L / 2 - 4, H, -34.4), stone.clone().multiplyScalar(1.05));              // 它南边那道带拱洞的构造带
+  return out;
+}
+// 晨兴音乐厅（量自 晨兴音乐厅/街景-02、街景-03、A正立面 02；三张都是斜拍，比例是在透视里估的）：
+// 西边一长段翼楼三层（首层高），东头一块高起来：券廊、三扇高拱窗、齿饰檐口、六扇小拱窗的阁楼、三角山花。
+// 高块宽是立面的 31%（街景-03 量的，和卫星上东头那块浅色屋面对得上）；竖向按街景-02：首层 : 高窗层 : 阁楼 : 山花 = 210 : 225 : 125 : 82，
+// 翼楼栏杆顶齐高块的檐口。参数表的「5 扇高拱窗」其实是阁楼 6 扇小拱窗 + 下面 3 扇大拱窗；翼楼是 3 层，不是规格里的 2 层
+function concertDims(L, H) {
+  const x0 = 0.69 * L, bw = L - x0, e = bw * 0.19, a = (bw - 2 * e) / 3, gT = 0.519 * H, yc = H + 1.32, pn = yc - gT, ra = a * 0.33;
+  return { x0, bw, e, a, gT, yc, u: yc + pn * 0.556, pH: pn * 0.364, P: 2.4, D: 30, ra, ys: gT * 0.83 - ra };
+}
+const CX = { LT: '#F1ECE1', SH: '#A9A190', WOOD: '#6B4B3A', BAND: '#E8E2D4', PIER: '#E6E0D2' };
+function concertFace(d, w, H, C) {
+  const n = 8, bw = w / n, { LT, SH, WOOD, BAND, PIER } = CX;
+  d.rect(0, 0, w, 0.9, '#CFC8B8');
+  for (let i = 0; i <= n; i++) { const a = Math.max(0, i * bw - 0.45), b = Math.min(w, i * bw + 0.45); d.rect(a, 0.9, b, H - 0.7, PIER); d.lines([[a, 0.9, a, H - 0.7]], LT, 0.15); d.lines([[b, 0.9, b, H - 0.7]], SH, 0.18); }
+  for (let i = 0; i < n; i++) { const cx = (i + 0.5) * bw, hw = bw * 0.21; d.win(cx - hw, 1.5, cx + hw, C.gT - 1.3, { frame: WOOD }); d.lines([[cx, 1.5, cx, C.gT - 1.3], [cx - hw, C.gT - 3.2, cx + hw, C.gT - 3.2]], WOOD, 0.12); }
+  d.rect(0, C.gT - 0.4, w, C.gT + 0.6, BAND); d.lines([[0, C.gT - 0.4, w, C.gT - 0.4]], SH, 0.2);
+  const fh = (H - 0.7 - C.gT - 0.6) / 2;
+  for (let f = 0; f < 2; f++) for (let i = 0; i < n; i++) { const cx = (i + 0.5) * bw, hw = bw * 0.15, y0 = C.gT + 0.6 + f * fh + fh * 0.28; d.win(cx - hw, y0, cx + hw, y0 + fh * 0.5, { frame: WOOD }); d.lines([[cx, y0, cx, y0 + fh * 0.5]], WOOD, 0.1); }
+  d.rect(0, H - 1.6, w, H - 0.7, '#D6CFBF'); for (let s = 0.2; s < w; s += 0.7) d.rect(s, H - 1.4, s + 0.35, H - 0.8, SH);
+  // 栏杆女儿墙：开间中间一段宝瓶柱（缝里是影子），壁柱头上是实心墩
+  d.rect(0, H, w, H + 1.1, '#8C8778');
+  for (let i = 0; i <= n; i++) d.rect(Math.max(0, i * bw - 0.6), H, Math.min(w, i * bw + 0.6), H + 1.1, PIER);
+  for (let x = 0.7; x < w - 0.6; x += 0.45) { const m = x % bw; if (m > 0.75 && m < bw - 0.95) d.rect(x, H + 0.1, x + 0.2, H + 1.0, PIER); }
+  d.rect(0, H, w, H + 0.15, PIER);
+}
+/** 券廊里那面墙：三樘门对着三个拱洞 */
+function concertLoggia(d, w, C) {
+  d.rect(0, 0, w, C.gT, '#BFB8A8');
+  for (let k = 0; k < 3; k++) { const cx = C.e + C.a * (k + 0.5), hw = C.ra * 0.7; d.win(cx - hw, 0.3, cx + hw, C.ys + C.ra * 0.3, { glass: '#2A2E33', frame: CX.WOOD, lit: 1 }); }
+}
+/** 高块的前脸（镂空：拱洞挖穿、山花外面透明） */
+function concertBlock(d, w, H, C) {
+  const { e, a, gT, yc, u, pH, ra, ys } = C, { LT, SH, WOOD, BAND, PIER } = CX, g = d.g, ky = d.Y(0) - d.Y(1);
+  d.rect(0, 0, w, u, d.wall);
+  g.fillStyle = d.wall; g.beginPath(); g.moveTo(d.X(0), d.Y(u)); g.lineTo(d.X(w / 2), d.Y(u + pH)); g.lineTo(d.X(w), d.Y(u)); g.closePath(); g.fill();
+  d.rect(0, 0, w, 0.9, '#CFC8B8');
+  const cxs = [0, 1, 2].map((k) => e + a * (k + 0.5));
+  for (const x of [0.55, e, e + a, e + 2 * a, e + 3 * a, w - 0.55]) { d.rect(x - 0.55, 0.9, x + 0.55, yc - 1.0, PIER); d.lines([[x - 0.55, 0.9, x - 0.55, yc - 1.0]], LT, 0.15); d.lines([[x + 0.55, 0.9, x + 0.55, yc - 1.0]], SH, 0.2); }
+  d.cut((ctx) => { for (const cx of cxs) d.archPath(ctx, cx, ys, ra, 0); });
+  for (const cx of cxs) d.arch(cx, ys, ra + 0.2, 0, { stroke: LT, w: 0.3 });
+  d.rect(0, gT - 0.4, w, gT + 0.7, BAND); d.lines([[0, gT - 0.4, w, gT - 0.4]], SH, 0.2);
+  // 高拱窗：三扇，木框，窗下一块栏板
+  const pn = yc - gT, wb = gT + pn * 0.11, wt = gT + pn * 0.8, rw = a * 0.3, wy = wt - rw;
+  for (const cx of cxs) {
+    d.arch(cx, wy, rw + 0.25, wb, { fill: PIER });
+    d.arch(cx, wy, rw, wb, { fill: '#3B4757', stroke: WOOD, w: 0.18, glow: d.rnd() < 0.7 ? 0.8 : 0 });
+    const mul = [];
+    for (let x = cx - rw / 2; x < cx + rw - 0.1; x += rw / 2) mul.push([x, wb, x, wy + Math.sqrt(Math.max(0, rw * rw - (x - cx) ** 2))]);
+    for (let y = wb + 1.2; y < wy; y += 1.2) mul.push([cx - rw, y, cx + rw, y]);
+    d.lines(mul, WOOD, 0.1);
+    d.rect(cx - rw - 0.2, wb - 1.0, cx + rw + 0.2, wb, BAND);
+    const bal = []; for (let x = cx - rw; x <= cx + rw; x += 0.35) bal.push([x, wb - 0.9, x, wb - 0.1]); d.lines(bal, SH, 0.12);
+  }
+  for (const cx of [e / 2, w - e / 2]) d.win(cx - 0.6, gT + pn * 0.35, cx + 0.6, gT + pn * 0.55, { frame: WOOD, lit: 0.4 });
+  d.win(e / 2 - 0.6, gT * 0.45, e / 2 + 0.6, gT * 0.65, { frame: WOOD, lit: 0.3 });     // 西头开间首层一扇（东头是竖牌）
+  d.rect(0, yc - 1.0, w, yc, '#D6CFBF'); for (let s = 0.2; s < w; s += 0.6) d.rect(s, yc - 0.85, s + 0.3, yc - 0.35, SH);
+  // 阁楼：六扇小拱窗，两扇一组
+  const at = u - yc, sb = yc + at * 0.22, st = yc + at * 0.82, sr = a * 0.11;
+  for (const cx of cxs) for (const s of [-1, 1]) { const x = cx + s * a * 0.22; d.arch(x, st - sr, sr, sb, { fill: '#3B4757', stroke: WOOD, w: 0.12, glow: d.rnd() < 0.5 ? 0.7 : 0 }); d.lines([[x, sb, x, st]], WOOD, 0.08); }
+  d.rect(0, u - 0.5, w, u, BAND);
+  // 山花：两道斜檐线，山花里一圈花环
+  d.lines([[0, u, w / 2, u + pH], [w / 2, u + pH, w, u]], SH, 0.35);
+  d.lines([[0.8, u + 0.3, w / 2, u + pH - 0.45], [w / 2, u + pH - 0.45, w - 0.8, u + 0.3]], LT, 0.2);
+  g.strokeStyle = LT; g.lineWidth = 0.18 * d.kx;
+  g.beginPath(); g.ellipse(d.X(w / 2), d.Y(u + pH * 0.38), w * 0.09 * d.kx, pH * 0.22 * ky, 0, 0, Math.PI * 2); g.stroke();
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(d.X(w / 2 + s * w * 0.09), d.Y(u + pH * 0.42)); g.quadraticCurveTo(d.X(w / 2 + s * w * 0.18), d.Y(u + pH * 0.12), d.X(w / 2 + s * w * 0.28), d.Y(u + pH * 0.3)); g.stroke(); }
+}
+/** 晨兴立起来的部分：高块（券廊上那一截往外凸 2.4 米、翼楼屋面以上那一块）、带三个拱洞的券廊前脸、山花（三角挤出，屋脊沿进深）、三道出挑的檐 */
+function concertParts(f, H, seed, wall, roof) {
+  const L = f.L, C = concertDims(L, H), out = [], F = NONE_FAC(seed), lite = wall.clone().multiplyScalar(1.04);
+  const put = (g, c, top = c) => out.push(dress(f.put(g), c, top, F));
+  const box = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const X0 = C.x0, cxs = [0, 1, 2].map((k) => X0 + C.e + C.a * (k + 0.5));
+  put(box(X0, L, C.gT, H, 0, C.P), wall);
+  put(box(X0, L, H - 0.05, C.u, -C.D, C.P), wall, roof);
+  const s = new THREE.Shape(); s.moveTo(X0, 0);
+  for (const cx of cxs) { s.lineTo(cx - C.ra, 0); s.lineTo(cx - C.ra, C.ys); s.absarc(cx, C.ys, C.ra, Math.PI, 0, true); s.lineTo(cx + C.ra, 0); }
+  s.lineTo(L, 0); s.lineTo(L, C.gT); s.lineTo(X0, C.gT); s.lineTo(X0, 0);
+  put(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, C.P - 0.8), wall);
+  const t = new THREE.Shape(); t.moveTo(X0 - 0.3, C.u); t.lineTo((X0 + L) / 2, C.u + C.pH); t.lineTo(L + 0.3, C.u); t.lineTo(X0 - 0.3, C.u);
+  put(new THREE.ExtrudeGeometry(t, { depth: C.D + C.P, bevelEnabled: false }).translate(0, 0, -C.D), wall, roof);
+  for (const [y0, y1, dz] of [[C.gT - 0.2, C.gT + 0.5, 0.5], [C.yc - 0.4, C.yc, 0.7], [C.u - 0.45, C.u, 0.6]]) put(box(X0 - 0.3, L + 0.3, y0, y1, C.P, C.P + dz), lite);
+  return out;
+}
+
+// 逸夫科学馆（量自 逸夫楼/立面-正射_南立面_裁切.jpg）：一整片红褐陶砖，十二列方窗，凸框深洞（窗洞一圈影子、上沿一道亮边）；
+// 窗中心在立面宽的 0.083 + 0.0755 i，窗宽 0.039、窗高是立面高的 0.09，四排窗底在 0.859 / 0.658 / 0.446 / 0.237，首层 0.025。
+// 中段偏右是玻璃幕墙（立面宽 0.31–0.77，高到 0.33，是两层；参数表写的「一个层高」不对）：砖面在它上头往外挑 1.8 米，幕墙退在里面
+function yifuDims(L, H) { return { P: 1.8, T: H + 1.1, cx0: 0.309 * L, cx1: 0.769 * L, cy: 0.331 * H }; }
+function yifuFront(d, L, H, Y) {
+  d.rect(0, 0, L, Y.T, d.wall);
+  const joints = []; for (let y = 0.6; y < Y.T; y += 0.6) joints.push([0, y, L, y]); for (let x = 1.2; x < L; x += 1.2) joints.push([x, 0, x, Y.T]);
+  d.g.globalAlpha = 0.12; d.lines(joints, '#6E3A30', 0.05); d.g.globalAlpha = 1;           // 陶砖的分缝
+  d.cut((ctx) => ctx.rect(d.X(Y.cx0), d.Y(Y.cy), d.X(Y.cx1) - d.X(Y.cx0), d.Y(0) - d.Y(Y.cy)));
+  const ww = 0.039 * L, wh = 0.09 * H, FR = '#C8CCD0';
+  const win = (cx, y0, h) => {
+    const x0 = cx - ww / 2, x1 = cx + ww / 2, r = 0.2;
+    d.rect(x0 - r, y0 - r, x1 + r, y0 + h + r, '#2A1E1C');
+    d.rect(x0 - r, y0 + h + r, x1 + r, y0 + h + r + 0.12, '#C98A74');
+    d.win(x0, y0, x1, y0 + h, { glass: '#56636F', frame: FR });
+    d.lines([[cx, y0, cx, y0 + h], [x0, y0 + h * 0.62, x1, y0 + h * 0.62]], FR, 0.08);
+  };
+  for (let i = 0; i < 12; i++) {
+    const cx = (0.083 + 0.0755 * i) * L, side = cx < Y.cx0 - ww || cx > Y.cx1 + ww;
+    for (const y of [0.859, 0.658, 0.446]) win(cx, y * H, wh);
+    if (side) { win(cx, 0.237 * H, wh); win(cx, 0.025 * H, wh * 0.85); }
+  }
+  d.rect(0, Y.T - 0.3, L, Y.T, '#B58272');
+}
+function yifuGlass(d, w, h) {
+  d.rect(0, 0, w, h, '#3E4A4A');
+  const m = [], n = Math.round(w / 1.25);
+  for (let i = 0; i <= n; i++) m.push([(i * w) / n, 0, (i * w) / n, h]);
+  for (const t of [0.12, 0.33, 0.52, 0.76]) m.push([0, t * h, w, t * h]);
+  d.lines(m, '#8A6A45', 0.12);
+  d.ge.fillStyle = 'rgba(255,255,255,0.45)'; d.ge.fillRect(0, 0, d.X(w), d.Y(0));          // 门厅夜里亮着
+  for (let k = 0; k < 3; k++) { const x = 0.15 * w + k * 1.6; d.win(x, 0, x + 1.4, h * 0.3, { glass: '#2A2E33', frame: '#A07A48', lit: 1 }); }
+}
+/** 逸夫立起来的部分：挑出 1.8 米的砖面（底下挖掉幕墙那一块）、一道薄压顶、女儿墙后面压得很低的坡屋面 */
+function yifuParts(f, H, seed, wall, roof, b) {
+  const L = f.L, Y = yifuDims(L, H), out = [], F = NONE_FAC(seed), cop = paperOf('#C9B8A6', '逸夫压顶');
+  const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(Y.cx0, 0); s.lineTo(Y.cx0, Y.cy); s.lineTo(Y.cx1, Y.cy); s.lineTo(Y.cx1, 0); s.lineTo(L, 0); s.lineTo(L, Y.T); s.lineTo(0, Y.T); s.lineTo(0, 0);
+  out.push(dress(f.put(new THREE.ExtrudeGeometry(s, { depth: Y.P, bevelEnabled: false })), wall, wall, F));
+  out.push(dress(f.put(new THREE.BoxGeometry(L + 0.24, 0.22, Y.P + 0.24).translate(L / 2, Y.T + 0.11, Y.P / 2)), cop, cop, F));
+  out.push(dress(hipRoof([b.o[0], b.o[1], b.o[2], b.o[3] - 24, b.o[4] - 24], H, 3.0), roof, roof, F));
+  return out;
+}
+/** 三栋的正面线稿：每张贴在它那一层墙面前 0.15 米（c.z 是那一层往外凸了多少）。返回网格的数组 */
+function streetFace(b, H, wall) {
+  const f = faceFrame(b);
+  const ch = STREET[b.n];
+  const cards = ch.cards(f.L, H).map((c, i) => {
+    const w = c.x1 - c.x0;
+    const pl = new THREE.Mesh(f.put(new THREE.PlaneGeometry(w, c.h).translate(c.x0 + w / 2, c.h / 2, c.z + 0.15)), faceCard(w, c.h, wall, b.n + i, c.draw, c.alpha));
+    pl.receiveShadow = true;
+    return pl;
+  });
+  // 馆名：用牌面（plate）做，不画在立面那张纸上
+  const signs = (ch.signs ? ch.signs(f.L, H) : []).map((s) => { const m = plate(s.text, s.w, s.h, { flat: false, ...s.o }); f.put(m.geometry.translate(s.x, s.y, s.z)); m.castShadow = false; return m; });
+  return [...cards, ...signs];
+}
+const STREET = {
+  北京航空航天博物馆: { wall: '#DAD3C3', style: STYLE.grid, bay: 4.2, parts: museumParts, cards: (L, H) => [{ x0: 0, x1: L, z: 0, h: H, draw: (d) => museumFace(d, L, H) }],
+    signs: (L, H) => { const M = museumDims(L, H), ri = M.R1 * 0.55; return [{ text: '航空航天博物馆', x: M.cx, y: 0.1575 * H, z: 0.35, w: 2 * ri + 0.4, h: 0.055 * H * 0.85, o: { bg: '#5B4636', color: '#E2C27A', size: 0.66 } }]; } },
+  晨兴音乐厅: { wall: '#DED8C9', style: STYLE.grid, bay: 3.6, parts: concertParts,
+    cards: (L, H) => { const C = concertDims(L, H); return [
+      { x0: 0, x1: C.x0, z: 0, h: H + 1.1, draw: (d) => concertFace(d, C.x0, H, C) },
+      { x0: C.x0, x1: L, z: 0, h: C.gT, draw: (d) => concertLoggia(d, C.bw, C) },
+      { x0: C.x0, x1: L, z: C.P, h: C.u + C.pH, alpha: true, draw: (d) => concertBlock(d, C.bw, H, C) }]; },
+    signs: (L, H) => { const C = concertDims(L, H), ch = C.gT * 0.086; return [...'晨兴音乐厅'].map((s, i) => ({ text: s, x: L - C.e / 2, y: C.gT * 0.64 - (i + 0.5) * ch, z: C.P + 0.2, w: 0.9, h: ch * 0.95, o: { color: '#5A5E66', size: 0.9 } })); } },
+  '第九馆 / 逸夫楼': { wall: '#8E4C40', style: STYLE.grid, bay: 3.2, parts: yifuParts,
+    cards: (L, H) => { const Y = yifuDims(L, H); return [
+      { x0: Y.cx0, x1: Y.cx1, z: 0.1, h: Y.cy, draw: (d) => yifuGlass(d, Y.cx1 - Y.cx0, Y.cy) },
+      { x0: 0, x1: L, z: Y.P, h: Y.T, alpha: true, draw: (d) => yifuFront(d, L, H, Y) }]; },
+    signs: (L, H) => [{ text: '逸夫科学馆', x: 0.46 * L, y: 0.381 * H, z: yifuDims(L, H).P + 0.2, w: 0.25 * L, h: 0.052 * H, o: { color: '#C9A227', size: 0.86 } }] },
+};
+
 /** 四坡屋顶（OSM roof:shape=hipped）：按外接矩形起坡，屋脊沿长轴。 */
-function hipRoof(o, y0) {
-  const q = obb(o), L = q.L, W = q.W, rise = W * 0.32 * (EX / 1.6), r = Math.max(0, (L - W) / 2);
+function hipRoof(o, y0, rise0) {
+  const q = obb(o), L = q.L, W = q.W, rise = rise0 ?? W * 0.32 * (EX / 1.6), r = Math.max(0, (L - W) / 2);
   const P = (u, v, h) => new THREE.Vector3(u, y0 + h, v);
   const a = P(-W / 2, -L / 2, 0), b = P(W / 2, -L / 2, 0), c = P(W / 2, L / 2, 0), d = P(-W / 2, L / 2, 0), e = P(0, -r, rise), f = P(0, r, rise);
   const g = tris([a, e, b, b, e, f, b, f, c, c, f, d, d, f, e, d, e, a]);
@@ -1318,12 +1613,13 @@ function cardBuilding(b, zi, { detail = false } = {}) {
   const pts = ringM(b.r[0]), holes = b.r.slice(1).map(ringM);
   const pool = b.n === '游泳馆';
   const H = pool ? POOL_WALL : b.h * EX;
-  const era = b.era && ERA[b.era];
+  const era = b.era && ERA[b.era], ch = STREET[b.n];                  // ch：校园南路三栋，墙色、开间、立起来的部件另给
   const key = b.n || `${zi}:${b.o[0]}:${b.o[1]}`;
   const P = DISC_PAL;
-  const wall = paperOf(pool ? (P ? P.stone : POOL_STONE) : era ? era.wall : P ? P.wall : FUNC_CARD[b.f ?? 0], key);
+  const wall = paperOf(pool ? (P ? P.stone : POOL_STONE) : era ? era.wall : ch ? ch.wall : P ? P.wall : FUNC_CARD[b.f ?? 0], key);
   const roof = paperOf(P ? P.roof : roofHex(key, b.rf === 'hipped'), key + '屋');
   const fc = facadeOf(b, H);
+  if (ch) { fc.style = ch.style; fc.bay = ch.bay; }
   // 地点楼：名字以「馆」结尾的不全是体育馆（图书馆、博物馆、音乐厅都有窗）。特写时按公开照片给一种立面：
   // 图书馆是普通窗格，博物馆、音乐厅是横向带窗（照片上是成片的玻璃）。体育馆、游泳馆、看台另做，不在这里
   if (detail && fc.style === STYLE.none) {
@@ -1344,6 +1640,7 @@ function cardBuilding(b, zi, { detail = false } = {}) {
     if (era) rim(eOut * 0.55, 0.6, H - eH - 0.7, H - eH, paperOf(era.under, key + '椽'));
   }
   if (detail && !holes.length) out.push(...detailParts(b, pts, H, wall, roof, fc, seed, thin));
+  if (ch) out.push(...ch.parts(faceFrame(b), H, seed, wall, roof, b));
   if (b.rf === 'hipped') {
     out.push(dress(hipRoof(b.o, H), roof, roof, NONE_FAC(seed)));
   } else if (!thin && !holes.length) {
@@ -1353,7 +1650,7 @@ function cardBuilding(b, zi, { detail = false } = {}) {
     if (Math.abs(ringArea(inner)) > 20) out.push(dress(slab(pts, H, pTop, { holes: [inner.slice().reverse()] }), wall.clone().multiplyScalar(0.96), wall, NONE_FAC(seed)));
     if (!detail) out.push(...kitParts(b, pts, H, pTop, wall, fc, seed, key));
     // 屋顶小房（楼梯间 / 机房）：五层以上、够长够宽的楼才有
-    if (fc.L >= 5 && b.o[3] > 300 && b.o[4] > 110) {
+    if (fc.L >= 5 && b.o[3] > 300 && b.o[4] > 110 && !ch) {
       const q = obb(b.o), w = Math.min(7, q.W * 0.34), l = Math.min(14, q.L * 0.14), h = 3.0 * EX * 0.8;
       const bx = new THREE.BoxGeometry(w, h, l);
       bx.rotateY(q.rotY);
@@ -1374,7 +1671,7 @@ function kitParts(b, pts, H, pTop, wall, fc, seed, key) {
   const cOut = offsetRing(pts, K.coping.out);
   if (Math.abs(ringArea(inn)) > 20) out.push(growCoping(dress(slab(cOut, pTop, pTop + K.coping.h, { holes: [inn.slice().reverse()] }), cop, cop, F), cOut, pTop + K.coping.h));
   const q = obb(b.o);
-  if (q.L < 14 || q.W < 9) return out;
+  if (q.L < 14 || q.W < 9 || STREET[b.n]) return out;          // 三栋的屋面另做（逸夫是坡屋面）
   const ax = [Math.sin(q.rotY), Math.cos(q.rotY)], px = [Math.cos(q.rotY), -Math.sin(q.rotY)];
   const put = (w, h, d, u, v, c = KIT_D, top = c.clone().multiplyScalar(1.12)) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateY(q.rotY); g.translate(q.x + ax[0] * u * q.L + px[0] * v * q.W, H + h / 2, q.z + ax[1] * u * q.L + px[1] * v * q.W); out.push(dress(g, c, top, F)); };
   const r = (i) => hrand(key + '设' + i);
@@ -1391,7 +1688,7 @@ const STONE = new THREE.Color('#8E8A82'), DOOR = new THREE.Color('#2B3242'), CAN
 function detailParts(b, pts, H, wall, roof, fc, seed, thin) {
   const out = [], F = NONE_FAC(seed);
   const base = Math.min(fc.floor * 0.75, 3.2);
-  out.push(dress(slab(offsetRing(pts, 0.28), 0, base), wall.clone().lerp(STONE, 0.55), wall.clone().lerp(STONE, 0.4), F));
+  if (!STREET[b.n]) out.push(dress(slab(offsetRing(pts, 0.28), 0, base), wall.clone().lerp(STONE, 0.55), wall.clone().lerp(STONE, 0.4), F));
   // 入口：外法线最朝南、又够长的那条边
   let best = null;
   for (let i = 0; i < pts.length; i++) {
@@ -1400,7 +1697,7 @@ function detailParts(b, pts, H, wall, roof, fc, seed, thin) {
     const ny = -(bx - ax) / L, score = L * Math.max(0.05, -ny);
     if (!best || score > best.score) best = { ax, ay, bx, by, L, score, nx: (by - ay) / L, ny };
   }
-  if (best) {
+  if (best && !STREET[b.n]) {                    // 三栋自己做台基和入口
     const { ax, ay, bx, by, L, nx, ny } = best, th = Math.atan2(by - ay, bx - ax), mx = (ax + bx) / 2, my = (ay + by) / 2;
     const at = (geo, off, y) => { geo.rotateY(th); geo.translate(mx + nx * off, y, -(my + ny * off)); return geo; };
     const dw = Math.min(L * 0.22, 5.5), dh = Math.min(fc.floor * 0.92, 4.2);
@@ -1865,6 +2162,7 @@ function buildCampus() {
     }
     const lmHere = [];
     for (const b of bs) if (b.n === '主楼') { const f = zhulouFront({ ...b, zone: z.id }, heroMat); bgroup.add(f); f.traverse((o) => { if (o.isMesh) { pickables.push(o); o.userData.place = heroOf.get('主楼')?.id; } }); heroMeshes.get('主楼')?.push(f); }
+    for (const b of bs) if (STREET[b.n]) for (const f of streetFace(b, b.h * EX, '#' + paperOf(STREET[b.n].wall, b.n).getHexString())) { f.userData.zone = z.id; bgroup.add(f); const p = heroOf.get(b.n); if (p) { pickables.push(f); f.userData.place = p.id; heroMeshes.get(b.n)?.push(f); } }
     // 主楼屋顶那一排红字（照片：中青网 2022-10-17「一栋老主楼，一生北航情」）：立在东侧檐口上，朝学院路
     for (const b of bs) {
       if (b.n !== '主楼') continue;
