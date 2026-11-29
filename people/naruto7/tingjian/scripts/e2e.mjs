@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { build, preview } from 'vite';
 import puppeteer from 'puppeteer-core';
+const NP = JSON.parse(fs.readFileSync('public/data/campus-xy.json', 'utf8')).places.length;   // 地点数跟着地点表走（2026-11-29 改成 18 处）
 
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((p) => fs.existsSync(p));
 process.env.KS_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tj-e2e-'));
@@ -225,8 +226,8 @@ await until(p, () => [...document.querySelectorAll('[role=tab]')].some((x) => x.
 await p.evaluate(() => [...document.querySelectorAll('[role=tab]')].find((x) => x.textContent.includes('唱片架')).click());
 await sleep(300);
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('翻我的唱片架')).click());
-await until(p, () => document.querySelectorAll('.shelf .sleeve').length === 16, null, 20000);
-t('唱片架：16 个地方各一只套子', (await p.$$('.shelf .sleeve')).length === 16);
+await until(p, (n) => document.querySelectorAll('.shelf .sleeve').length === n, NP, 20000);
+t(`唱片架：${NP} 个地方各一只套子`, (await p.$$('.shelf .sleeve')).length === NP);
 await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
 await sleep(500);
 t('唱片架：方向键往前翻', (await p.evaluate(() => [...document.querySelectorAll('.shelf .sleeve')].findIndex((x) => x.classList.contains('cur')))) === 2);
@@ -378,7 +379,7 @@ const relayApi = await p.evaluate(async () => (await (await fetch('/api/posts'))
 t('接力：接上了，是第 4 棒', relayApi.length === 1 && relayApi[0].relayIndex === 4);
 await go(p, '?h=9#/community?tab=board');
 await until(p, () => document.querySelectorAll('.heat .cell').length > 300, null, 20000);
-t('看板：心情 6 种、16 × 24 的热力格', (await p.$$('.moods .mood')).length === 6 && (await p.$$('.heat .cell')).length === 16 * 24);
+t(`看板：心情 6 种、${NP} × 24 的热力格`, (await p.$$('.moods .mood')).length === 6 && (await p.$$('.heat .cell')).length === NP * 24);
 
 await go(p, '?h=19#/mine');
 await sleep(2500);

@@ -43,10 +43,6 @@ function applyMode() {
 watch(() => route.fullPath, applyMode);
 
 stage.on('place', (pid) => router.push(`/place/${pid}`));
-stage.on('zone', (zid) => {
-  const p = L.places.find((x) => x.z === zid);
-  if (p) router.push(`/place/${p.id}`);
-});
 stage.on('empty', () => { if (route.name === 'place') router.push('/'); });
 stage.on('clip', (c) => { ui.clip = c; });
 // 一张放完：整站的天色是跟着它拨过去的，停一会儿自己回到此刻（队列和「那一晚」自己管钟）

@@ -1714,11 +1714,16 @@ function buildCampus() {
     // 地点所在的那栋楼（hero）单独成网格：点进地点时它能被提起来。其余的楼并成一个网格
     const heroOf = new Map(campus.places.filter((p) => p.z === z.id).map((p) => [p.b, p]));
     const plain = bs.filter((b) => b.n !== '体育馆' && !heroOf.has(b.n));
-    const bldGeo = mergeGeometries(plain.flatMap((b) => cardBuilding(b, zi)));
+    const parts = plain.map((b) => cardBuilding(b, zi));
+    const bldGeo = mergeGeometries(parts.flat());
     const bld = new THREE.Mesh(bldGeo, bldMat);
     bld.castShadow = true;
     bld.receiveShadow = true;
     bld.userData.zone = z.id;
+    // 并成一个网格以后还要知道点到的是哪栋：按三角形区间记下每栋楼、它归哪个地点（地点数据里的 bs）。没归的楼点了只浮出名字
+    const memberOf = new Map(campus.places.filter((p) => p.z === z.id).flatMap((p) => (p.bs || [p.b]).map((n) => [n, p.id])));
+    let tri = 0;
+    bld.userData.ranges = plain.map((b, i) => ({ end: (tri += parts[i].reduce((s, g) => s + (g.index ? g.index.count : g.attributes.position.count) / 3, 0)), n: b.n, place: memberOf.get(b.n) || null }));
     const bgroup = new THREE.Group();
     bgroup.position.y = TILE_TOP;
     bgroup.add(bld);

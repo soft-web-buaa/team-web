@@ -59,7 +59,7 @@ export async function init() {
   for (const e of (demo && demo.entries) || []) {
     if (e.status !== 'accessioned' || tierOf(e) !== 'synthetic' || !L.placeById.has(e.placeId)) continue;
     const b = bj(e.at);
-    list.push({ id: e.id, tier: 'synthetic', placeId: e.placeId, place: e.place, zoneId: L.placeById.get(e.placeId).z, at: e.at, hour: b ? b.h : null, slot: e.slot,
+    list.push({ id: e.id, tier: 'synthetic', placeId: e.placeId, place: L.placeById.get(e.placeId).name, zoneId: L.placeById.get(e.placeId).z, at: e.at, hour: b ? b.h : null, slot: e.slot,
       semester: e.semester, week: e.week, seconds: e.seconds, note: e.note, kind: e.kind, synth: e.synth, author: null, mine: false, heard: 0, echoN: 0, day: dayKey(e.at), db: dbOf[e.id] ?? null });
   }
   const histBy = new Map(((hist && hist.items) || []).map((h) => [`arc-${h.packId}`, h]));

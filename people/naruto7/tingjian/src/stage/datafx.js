@@ -4,11 +4,10 @@
 //   surface 曲面：楼顶上方悬一张点阵的曲面，峰在留得多的地方；点稀，透得过去看得见楼。等高处的点亮一点，连成等高线
 //   fill    注满：地点楼像量杯一样从底往上亮到它的量，顶上一道亮边
 //
-// 四种画法共用一张「场」：16 个地方各是一座高斯的山，权重 w = √(量 / 最大量)。场在着色器里算（每个点算 16 个高斯），
-// CPU 每帧只把 16 个权重往目标值靠一点：换钟点、换量的时候，图是连续地涌过去的，不是跳过去的。
+// 四种画法共用一张「场」：每个地点各是一座高斯的山，权重 w = √(量 / 最大量)。场在着色器里算（每个点算 N 个高斯，N 是地点数，着色器里是 NP），
+// CPU 每帧只把这些权重往目标值靠一点：换钟点、换量的时候，图是连续地涌过去的，不是跳过去的。
 import * as THREE from 'three';
 
-const N = 16;
 const TAU = Math.PI * 2;
 const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 function gauss(i) { const u = Math.max(1e-6, hash(i * 3.1 + 1)), v = hash(i * 7.7 + 2); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); }
@@ -22,19 +21,19 @@ export const RAMPS = {
 };
 
 const FIELD = /* glsl */ `
-  uniform vec2 uP[16]; uniform float uW[16]; uniform vec3 uC[16];
+  uniform vec2 uP[NP]; uniform float uW[NP]; uniform vec3 uC[NP];
   uniform vec3 uR0, uR1, uR2; uniform float uMood, uT, uScale, uDark, uK;
-  // 场：16 座高斯的山。返回 0..1（叠在一起的地方用 1 - e^-x 压住，不会冲出去）；col 是按权重混的每处颜色（心情用）
+  // 场：每个地点一座高斯的山。返回 0..1（叠在一起的地方用 1 - e^-x 压住，不会冲出去）；col 是按权重混的每处颜色（心情用）
   float field(vec2 q, float sig, out vec3 col) {
     float s = 0.0, ws = 1e-5; vec3 c = vec3(0.0);
-    for (int i = 0; i < 16; i++) { vec2 d = q - uP[i]; float g = uW[i] * exp(-dot(d, d) / (2.0 * sig * sig)); s += g; c += uC[i] * g; ws += g; }
+    for (int i = 0; i < NP; i++) { vec2 d = q - uP[i]; float g = uW[i] * exp(-dot(d, d) / (2.0 * sig * sig)); s += g; c += uC[i] * g; ws += g; }
     col = c / ws;
     return 1.0 - exp(-1.5 * s);
   }
   // 按顶点属性里的编号取第 i 处：用常量下标的循环取，不直接 uW[i]（ANGLE 走 D3D11 时，按属性算出来的下标取 uniform 数组取不到值，星云整团不见）
   void site(int i, out vec2 p, out float w, out vec3 c) {
     p = vec2(0.0); w = 0.0; c = vec3(1.0);
-    for (int k = 0; k < 16; k++) if (k == i) { p = uP[k]; w = uW[k]; c = uC[k]; }
+    for (int k = 0; k < NP; k++) if (k == i) { p = uP[k]; w = uW[k]; c = uC[k]; }
   }
   vec3 ramp(float t, vec3 moodC) {
     t = clamp(t, 0.0, 1.0);
@@ -56,7 +55,7 @@ const SPRITE = /* glsl */ `
   }
 `;
 function pointsMat(U, vertex) {
-  const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader: FIELD + vertex, fragmentShader: SPRITE, transparent: true, depthWrite: false, toneMapped: false });
+  const m = new THREE.ShaderMaterial({ defines: { NP: U.uW.value.length }, uniforms: U, vertexShader: FIELD + vertex, fragmentShader: SPRITE, transparent: true, depthWrite: false, toneMapped: false });
   return m;
 }
 
@@ -66,7 +65,7 @@ function pointsMat(U, vertex) {
  */
 export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
   const m = (v) => v / 10;
-  const places = campus.places.slice(0, N);
+  const places = campus.places, N = places.length;
   const P = places.map((p) => new THREE.Vector2(m(p.x), -m(p.y)));
   const bOf = (p) => campus.buildings.find((b) => b.n === p.b);
   const roof = places.map((p) => TILE_TOP + (bOf(p)?.h ?? p.h) * EX);   // 楼顶的世界高度
@@ -109,9 +108,9 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
     g.setAttribute('aA', new THREE.Float32BufferAttribute(att, 3));
     g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
     const mat = pointsMat(U, /* glsl */ `
-      attribute vec3 aA; attribute float aSeed; uniform float uH[16]; uniform float uMaxPx, uDensity, uSize, uLift;
+      attribute vec3 aA; attribute float aSeed; uniform float uH[NP]; uniform float uMaxPx, uDensity, uSize, uLift;
       varying vec3 vCol; varying float vA;
-      float roofOf(int i) { float h = 0.0; for (int k = 0; k < 16; k++) if (k == i) h = uH[k]; return h; }
+      float roofOf(int i) { float h = 0.0; for (int k = 0; k < NP; k++) if (k == i) h = uH[k]; return h; }
       void main() {
         int i = int(aA.x + 0.5); float rank = aA.y; bool flow = aA.z > 0.5;
         vec3 off = position; vec3 col; float w; vec3 p;

@@ -8,12 +8,12 @@
   "XY02": {
    "photo": "./sleeves/XY02.jpg",
    "kind": "model",
-   "name": "主楼"
+   "name": "主楼群"
   },
   "XY03": {
    "photo": "./sleeves/XY03.jpg",
    "kind": "model",
-   "name": "新主楼"
+   "name": "新主楼群"
   },
   "XY04": {
    "photo": "./sleeves/XY04.jpg",
@@ -48,7 +48,7 @@
   "XY10": {
    "photo": "./sleeves/XY10.jpg",
    "kind": "model",
-   "name": "13 公寓"
+   "name": "北区公寓"
   },
   "XY11": {
    "photo": "./sleeves/XY11.jpg",
@@ -63,7 +63,7 @@
   "XY13": {
    "photo": "./sleeves/XY13.jpg",
    "kind": "model",
-   "name": "田径场看台"
+   "name": "运动场"
   },
   "XY14": {
    "photo": "./sleeves/XY14.jpg",
@@ -79,6 +79,16 @@
    "photo": "./sleeves/XY16.jpg",
    "kind": "model",
    "name": "三号楼"
+  },
+  "XY17": {
+   "photo": "./sleeves/XY17.jpg",
+   "kind": "model",
+   "name": "美食苑"
+  },
+  "XY18": {
+   "photo": "./sleeves/XY18.jpg",
+   "kind": "model",
+   "name": "南区公寓"
   }
  },
  "note": "唱片套子的正面照。kind: model = 纸模型照；photo = 团队实拍（要写 by 和 date）。"

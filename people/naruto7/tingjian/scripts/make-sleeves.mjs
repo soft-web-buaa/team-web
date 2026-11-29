@@ -1,6 +1,6 @@
 // 唱片套的「模型照」：每个地方进楼后的特写（楼被提起来、背景虚掉），按楼的中心裁成正方形。
 //   npm run build && node scripts/make-sleeves.mjs
-// 输出 public/sleeves/XY01.jpg … XY16.jpg（640×640）。不是实拍：套子上角标写「模型照」，sleeves.json 里 kind: "model"。
+// 输出 public/sleeves/XY01.jpg … XY18.jpg（640×640）。不是实拍：套子上角标写「模型照」，sleeves.json 里 kind: "model"。
 // 用本机显卡渲染（--use-angle=d3d11）；没有独显时去掉这两个参数也能跑，只是慢。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import puppeteer from 'puppeteer-core';
 
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((p) => fs.existsSync(p));
 const sleeves = JSON.parse(fs.readFileSync('public/data/sleeves.json', 'utf8'));
-const ids = Object.keys(sleeves.places);
+const ids = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(sleeves.places);   // 只拍几张：node scripts/make-sleeves.mjs XY17 XY18
 const server = await preview({ preview: { port: 5196, host: '127.0.0.1' }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage();

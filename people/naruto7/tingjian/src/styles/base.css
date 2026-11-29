@@ -58,6 +58,10 @@ a { color: inherit; }
 .tag.is-playing u { background: var(--scope); box-shadow: 0 0 0 3px rgb(230 190 58 / .3); }
 .tag b { font: 600 12px/1 var(--f-ui); color: var(--ink-2); }
 .tag b:empty { display: none; }
+.tag.is-whisper { pointer-events: none; }
+.tag.is-whisper > span { flex-direction: column; align-items: center; gap: 4px; padding: 6px 10px; animation: whisper 2.6s ease forwards; }
+.tag.is-whisper i { font: 11px/1 var(--f-ui); font-style: normal; color: var(--ink-2); }
+@keyframes whisper { 0% { opacity: 0; transform: translateY(4px); } 12%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .nogl { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); max-width: 22em; text-align: center; color: var(--ink-2); }
 
 /* —— 顶栏 —— */

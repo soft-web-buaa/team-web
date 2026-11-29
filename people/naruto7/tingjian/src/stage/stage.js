@@ -812,7 +812,15 @@ function pick(ev) {
   toNdc(ev);
   const hit = ray.intersectObjects(G.pickables, false)[0];
   if (!hit) return null;
-  return hit.object.userData.place ? { place: hit.object.userData.place } : hit.object.userData.zone ? { zone: hit.object.userData.zone } : null;
+  const u = hit.object.userData;
+  if (u.place) return { place: u.place };
+  // 并起来的楼按三角形区间查是哪栋：归了地点的楼都通到那个地点；没归的只认名字（点了原地浮出楼名，不飞到别处）
+  const r = u.ranges && hit.faceIndex != null ? u.ranges.find((x) => hit.faceIndex < x.end) : null;
+  if (r && r.place) return { place: r.place };
+  if (r && r.n) return { zone: u.zone, bldg: r.n, at: hit.point.clone() };
+  // 地面：落在地点圈出来的场地里（运动场：马路西边那一整片球场）就算那个地点。校园坐标是分米，世界坐标 x = X / 10、z = -Y / 10
+  if (u.zone) { const X = hit.point.x * 10, Y = -hit.point.z * 10, p = G.campus.places.find((q) => q.area && X > q.area[0] && Y > q.area[1] && X < q.area[2] && Y < q.area[3]); return p ? { place: p.id } : { zone: u.zone }; }
+  return null;
 }
 function wirePointer() {
   canvas.addEventListener('pointerdown', async (ev) => {
@@ -865,6 +873,7 @@ function wirePointer() {
       if (G.field.ok && !reduced) { toNdc(ev); const p = new THREE.Vector3(); if (ray.ray.intersectPlane(groundPlane, p) && Math.hypot(p.x, p.z) < LABEL_R) fieldTap(p.x, p.z); }
       const h = pick(ev);
       if (h && h.place) cb.place(h.place);
+      else if (h && h.bldg) whisper(h.bldg, h.at);
       else if (h && h.zone) cb.zone(h.zone);
       else cb.empty();
     }
@@ -886,7 +895,7 @@ function hoverAt(ev) {
   const h = pick(ev);
   const pp = platterPoint(ev);
   const onGroove = pp && pp.rho > RIN - 20 && pp.rho < ROUT + 20 && current && !h && S.mode !== 'place';
-  canvas.classList.toggle('is-pointing', !!h || !!onGroove);
+  canvas.classList.toggle('is-pointing', !!(h && (h.place || h.bldg)) || !!onGroove);
   S.hoverBand = pp && !h && pp.rho > RIN - 2 && pp.rho < ROUT + 2 ? bandAt(S.layout, pp.rho) : -1;
   S.hover = h ? (h.zone || G.pinObj.get(h.place).zone) : null;
   S.hoverPlace = h && h.place ? h.place : null;
@@ -916,8 +925,22 @@ function placeTag(t, x, y, z, show, below = false, rank = 0, must = false) {
   const w = t._w || (t._w = Math.max(60, t.textContent.length * 13 + 34)), h = 26;
   return { t, sx, sy, below, rank, must, box: [sx - w / 2, below ? sy + 2 : sy - h, sx + w / 2, below ? sy + 2 + h : sy] };
 }
+// 没收进来的楼：点了在原地浮出楼名，两秒多以后淡掉
+let whis = null;
+function whisper(name, at) {
+  if (whis) whis.el.remove();
+  const el = document.createElement('div');
+  el.className = 'tag is-whisper';
+  el.innerHTML = `<span>${esc(name)}<i>还没收进来</i></span>`;
+  labelsEl.appendChild(el);
+  whis = { el, at, until: performance.now() + 2600 };
+}
 function updateTags() {
   const narrow = canvas.clientWidth < 720;
+  if (whis) {
+    if (performance.now() > whis.until || shot) { whis.el.remove(); whis = null; }
+    else { v3.copy(whis.at).project(G.camera); whis.el.style.transform = `translate(${((v3.x + 1) / 2) * canvas.clientWidth}px, ${((1 - v3.y) / 2) * canvas.clientHeight}px) translate(-50%, -100%)`; }
+  }
   // 社区里只给最高的几根挂名字（全挂会叠成一团），其余的悬停才出来
   const vals = S.data ? S.data.values : new Map();
   const topN = new Set(S.mode === 'community' ? [...vals.entries()].filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, narrow ? 3 : 6).map((x) => x[0]) : []);
