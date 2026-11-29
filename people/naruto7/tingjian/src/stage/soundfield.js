@@ -236,6 +236,8 @@ export function createField(renderer, campus, { n = 512 } = {}) {
   }
   return {
     ok: true, step, tap, start, stop, anchor, probe, N, mask: maskTex,
+    /** 世界坐标 (x, z) 是不是在楼里（墙图，空间声隔墙用） */
+    wallAt: (x, z) => { const i = Math.floor((x - x0) * px), j = Math.floor((z - z0) * px); return i >= 0 && j >= 0 && i < N && j < N && wall[j * N + i] > 0.5; },
     get gen() { return gen; }, get at() { return at; },
     get active() { return active; }, get origin() { return origin; }, get live() { return live; }, set live(v) { live = v; },
   };

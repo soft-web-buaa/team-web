@@ -2,9 +2,15 @@
 // 放：刻声的搓盘 worklet（电机起停有惯性、手按可以倒放）。录：刻声的录音 worklet，麦克风只在按住时打开。
 import { synthClip } from '../kesheng/web/plan3d/sounds.js';
 import { padToTurns, MAX_SEC } from '../kesheng/web/groove.js';
+import { createSpatial } from './spatial.js';
 
 export const FS = 48000;
-let ctx = null, ready = null, player = null;
+let ctx = null, ready = null, player = null, spatial = null, wallAt = () => false;
+/** 舞台告诉声音哪里是墙（soundfield.js 的墙图），空间声隔墙变闷用 */
+export const setWallAt = (f) => { wallAt = f; };
+/** 空间声（spatial.js）：舞台每帧调一次；没开过声音时是空的 */
+export const spatialStep = (o) => { if (spatial) spatial.step(o); };
+export const spatialState = () => (spatial ? { walls: spatial.walls, k: spatial.k, cutoff: spatial.cutoff } : null);
 export let report = { pos: 0, rate: 0, t: 0 };
 const listeners = new Set();
 export const onReport = (f) => { listeners.add(f); return () => listeners.delete(f); };
@@ -18,7 +24,9 @@ export async function ensureCtx() {
     player.port.onmessage = (ev) => { report = ev.data; listeners.forEach((f) => f(report)); };
     const g = ctx.createGain();
     g.gain.value = 0.9;
-    player.connect(g).connect(ctx.destination);
+    player.connect(g);
+    // 播放器 → 空间声（方向、远近、隔墙）→ 扬声器；PannerNode 不支持时直连
+    try { spatial = createSpatial(ctx, g, { wallAt: (x, z) => wallAt(x, z) }); } catch { g.connect(ctx.destination); }
     return ctx;
   })().catch((e) => { ready = null; throw e; });
   const c = await ready;

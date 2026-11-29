@@ -1364,6 +1364,13 @@ function frame(now) {
   }
   // 螺钿（inlay.js）：叶子跟着盘沿的钟点滑（整点换盘、手拨盘沿时；放音时盘沿跟着转盘转的那一段不算，不然叶子满藤乱跑）；正在放的那一片开成宝相花
   G.inlay.update({ dialRot: G.hand ? 0 : (clock.shown / 24) * TAU - LAMP_PSI + dialDrag, night: G.U.uNight.value, pid: live && current ? current.e.id : null, seasonName: seasonCur || '秋', dt, entries: S.leafList });
+  // 空间声（lib/spatial.js）：声源是正在放的那个地点（楼被提起来时是楼心）；地点页、凑近看刻槽、刻的时候回到正中
+  {
+    const pinS = current && current.e.placeId && G.pinObj.get(current.e.placeId);
+    const hS = pinS && G.heroObj.get(current.e.placeId);
+    const srcS = pinS ? (hS ? hS.pivot.getWorldPosition(new THREE.Vector3()).setY(TILE_TOP + 8) : pinS.group.position.clone().setY(TILE_TOP + 8)) : null;
+    audio.spatialStep({ camera: G.camera, src: srcS, near: S.mode === 'place' || !!cut || camD < 80, dt });
+  }
   updateTags();
   if (!(G.renderPass && G.renderPass.split)) stepLight(now);
   G.changer.update({ entries: S.leafList, onPlate: plateH, night: G.U.uNight.value, dt, t: sw ? now - sw.t0 : null });
@@ -1484,6 +1491,7 @@ export async function init(canvasNode, labelsNode, campus) {
   G = await build(canvas, campus, { tier: t, pause });
   G.setPlate(plateText(plateH));
   G.field = createField(G.renderer, campus, { n: lite ? 256 : 512 });
+  if (G.field.ok) audio.setWallAt(G.field.wallAt);
   G.inlay = buildInlay({ scene: G.scene, campus, LABEL_R });
   G.lathe = buildLathe({ scene: G.scene, scope: COL.scope });
   G.changer = buildChanger({ scene: G.scene, RP, LABEL_R, PLINTH: G.PLINTH, STUDIO: G.STUDIO, scope: COL.scope, plateText,
@@ -1553,7 +1561,7 @@ export async function init(canvasNode, labelsNode, campus) {
     get splat() { return splatState(); },
     field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), routes: () => S.routes || null, inlay: () => ({ n: G.inlay.count, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
     // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
-    get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get swapT() { return sw ? performance.now() - sw.t0 : null; }, pickDial: (h) => cb.dial && cb.dial(h), cutTest: (sec = 6) => cutTest(sec), get lathe() { return G.lathe.count; }, get tip() { const c = G.contact.position; return [Math.round(c.x), Math.round(c.z)]; }, get split() { return !!(G.renderPass && G.renderPass.split); }, get plate() { return plateH; },
+    get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get swapT() { return sw ? performance.now() - sw.t0 : null; }, pickDial: (h) => cb.dial && cb.dial(h), get spatial() { return audio.spatialState(); }, cutTest: (sec = 6) => cutTest(sec), get lathe() { return G.lathe.count; }, get tip() { const c = G.contact.position; return [Math.round(c.x), Math.round(c.z)]; }, get split() { return !!(G.renderPass && G.renderPass.split); }, get plate() { return plateH; },
     rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },
     look: (x, z, d, polar, az) => play([{ to: { t: V(x, TILE_TOP + 4, z), d, polar, az }, dur: 1, ease: 'out' }]) };   // 截图走查用：看某一处
   return true;
