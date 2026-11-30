@@ -10,6 +10,11 @@ export const ui = reactive({
   screen: false,       // 屏风开着
   narrow: false,       // 窄屏（手机）
   sheet: 'half',       // 窄屏的纸：half / full / min
+  // 手机版式第二版（11-30 组长：原来的手机界面很糟糕；方向 A「唱机为主」）：11-30 组长看过截图换成默认，?m=1 退回旧版
+  m2: typeof location !== 'undefined' && new URLSearchParams(location.search).get('m') !== '1',
   attachPlaying: false, // 回帖时附上正在放的那张（用声音回应声音）
   compose: null,       // 社区里写到一半的帖子：{ text, topics, placeId, mood, soundId, relayOf, relayRoot, relayUpIndex, relayStart }。去刻一段再回来时还在
 });
+
+/** 手机版式第二版：抽屉三档的高（像素）。一点 = 上沿的把手和页签 + 一行；一半 = 四成；全开 = 顶栏以下 */
+export const sheetPx = (s, H = innerHeight) => (s === 'min' ? 118 : s === 'full' ? H - 64 : Math.round(H * 0.42));

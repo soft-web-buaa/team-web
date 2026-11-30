@@ -265,3 +265,64 @@ a { color: inherit; }
   body.sheet-min .deck { bottom: 142px; }
   body.sheet-full .deck { display: none; }
 }
+
+/* —— 手机版式第二版（2026-11-30 组长：原来的手机界面很糟糕；方向 A「唱机为主」）：默认就是它（body.m2），?m=1 退回旧版 ——
+   原来手机上从上到下压着两行顶栏、浮着的播放条、刻钮、「传一段」、半屏的纸，唱机只剩一条缝（360×740 上 160 像素高）。
+   · 顶栏一行：标志、章、钟。四个板块成了纸的页签，坐在抽屉上沿（拇指够得着）。
+   · 播放条、传一段、刻钮并成一条，站在抽屉上面，不再压着纸上的字。
+   · 抽屉三档可以拖（lib/sheetdrag.js）；--sheet-h 是抽屉此刻的高（App.vue 按档位写，拖的时候跟手写）。
+   · 顺手：点按区不到 44 像素的几处（.tap）、频率滑条、社区页签在 360 宽上被切掉一个、唱片架的字压在唱片上、刘海屏的安全区 */
+@media (max-width: 760px) {
+  body.m2 { --top: calc(54px + env(safe-area-inset-top)); }
+  body.m2 .top { height: var(--top); padding-top: calc(6px + env(safe-area-inset-top)); row-gap: 0; align-items: center; }
+  body.m2 .mark { padding: 9px 14px 8px; }
+  body.m2 .mark b { font-size: 18px; }
+  body.m2 .top:has(.back) .mark b { font-size: 16px; letter-spacing: .04em; }
+  body.m2 .top-r { gap: 8px; }
+  body.m2 .seal-chip { width: auto; height: 42px; padding: 0 12px 0 10px; }
+  body.m2 .seal-chip:not(.on) span { display: inline; }
+  body.m2 .top:has(.back) .seal-chip span { display: none; }
+  body.m2 .clock .face { padding: 6px 10px 6px 6px; }
+  body.m2 .clock .w { font-size: 12px; }
+  body.m2 .top:has(.back) .clock .w { display: none; }
+  body.m2 .toast.need { top: calc(var(--top) + 10px); }
+  body.m2 .toast:not(.need) { bottom: calc(var(--sheet-h) + 78px); }
+
+  /* 页签：四个板块坐在抽屉上沿，把手下面那一行 */
+  body.m2 .top .nav { position: fixed; z-index: 21; left: 10px; right: 10px; bottom: calc(var(--sheet-h) - 66px); height: 44px; padding: 0; justify-content: space-around; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; touch-action: none; transition: bottom .32s var(--ease); }
+  body.m2 .top .nav a { flex: 1; justify-content: center; min-height: 40px; padding: 0 6px; font-size: 15px; }
+  body.m2 .top .nav a.on::after { bottom: -5px; }
+  body.m2:not(.has-sheet) .top .nav { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  body.m2.sheet-full .top .nav { right: 60px; }
+
+  /* 抽屉 */
+  body.m2 .paper, body.m2 .paper.is-slim, body.m2 .paper.is-min, body.m2 .paper.is-full { height: var(--sheet-h); max-height: none; transition: height .32s var(--ease), opacity .4s; }
+  body.m2 .grip { height: 68px; touch-action: none; border-bottom: 1px solid var(--hair); }
+  body.m2 .grip::after { top: 8px; }
+  body.m2 .paper-scroll { padding: 14px 20px calc(28px + env(safe-area-inset-bottom)); }
+
+  /* 播放条 + 传一段 + 刻钮：一条，站在抽屉上面 */
+  body.m2 .deck, body.m2.sheet-min .deck { left: 10px; right: 10px; max-width: none; bottom: calc(var(--sheet-h) + 8px); padding: 6px 122px 6px 6px; transition: bottom .32s var(--ease); }
+  body.m2 .press, body.m2.has-sheet .press, body.m2.has-sheet.sheet-min .press { left: auto; right: 16px; bottom: calc(var(--sheet-h) + 11px); width: 52px; height: 52px; transition: bottom .32s var(--ease); }
+  body.m2:not(.has-sheet) .press { bottom: calc(14px + env(safe-area-inset-bottom)); }
+  body.m2 .press-up { left: auto; right: 76px; bottom: calc(var(--sheet-h) + 15px); width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; transition: bottom .32s var(--ease); }
+  body.m2 .press-up span { display: none; }
+  body.m2.sheet-full .press-up { display: none; }
+  body.m2.has-sheet.sheet-full .press { right: 12px; bottom: calc(var(--sheet-h) - 62px); width: 40px; height: 40px; }
+  body.m2.sheet-drag .paper, body.m2.sheet-drag .deck, body.m2.sheet-drag .press, body.m2.sheet-drag .press-up, body.m2.sheet-drag .top .nav { transition: none; }
+
+  /* 顺手修的几处 */
+  body.m2 .tap { display: inline-flex; align-items: center; min-height: 44px; }
+  /* 那一晚：抽屉一半只有四成高，「跟着走一遍」挪到「录下几段」下面、地图上面，首屏不用滚就点得到 */
+  body.m2 .evening { display: flex; flex-direction: column; }
+  body.m2 .evening .map, body.m2 .evening .spots, body.m2 .evening .steps { order: 1; }
+  body.m2 .evening .row { margin-top: 12px; }
+  body.m2 .paper input[type=range] { height: 44px; }
+  body.m2 .paper .tabs .tab { padding-left: 5px; padding-right: 5px; }
+  /* 唱片架：箱子往下挪 11%，标题和提示不再压在唱片上；抽出来的时候多往上走同样的 11%，停在原来的位置 */
+  body.m2 .shelf .crate { top: 63%; }
+  body.m2 .shelf .crate.open { transform: translate(-50%, -50%) translateY(calc(-130px - 11vh)) scale(.8); }
+  body.m2 .shelf .dots { gap: 0; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  body.m2 .shelf .dots button { width: 16px; height: 32px; background: radial-gradient(circle, var(--line) 3.5px, transparent 4px); transform: none; }
+  body.m2 .shelf .dots button.on { background: radial-gradient(circle, var(--scope) 4.5px, transparent 5px); }
+}

@@ -64,7 +64,7 @@ onBeforeUnmount(() => { clearInterval(poll); toneOff(); stage.setSand(0); });
 
 <template>
   <Paper label="沙画">
-    <button type="button" class="link fine" @click="back">← 回去</button>
+    <button type="button" class="link fine tap" @click="back">← 回去</button>
     <p class="kicker" style="margin-top: 18px">沙画 · 一块铝板，一个单音</p>
     <h1 class="h1">让盘面<br>唱一个音</h1>
     <p class="lede">唱片上盖了一块铝板，中心用螺母夹住，撒一层沙。放一个单音，板在某些频率上共振，沙从振得厉害的地方跳开，停在不动的线上。</p>

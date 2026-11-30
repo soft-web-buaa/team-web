@@ -6,7 +6,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { NAV } from './router.js';
 import * as stage from './stage/stage.js';
 import { L, init as initLib, say, play, isPublic, unread } from './lib/library.js';
-import { ui } from './lib/ui.js';
+import { ui, sheetPx } from './lib/ui.js';
+import { initSheetDrag } from './lib/sheetdrag.js';
 import { clock, backToNow } from './lib/clock.js';
 import { Q } from './lib/albums.js';
 import { startRadio, holdRadio } from './lib/radio.js';
@@ -38,8 +39,15 @@ const height = ref(innerHeight);
 addEventListener('resize', () => { height.value = innerHeight; });
 const insetPx = computed(() => (width.value <= 760 ? 0 : route.name === 'home' ? 372 : 452));
 // 手机：底部抽屉三档（一点 / 一半 / 全开）压住画布的高度
-const insetBottom = computed(() => (width.value > 760 ? 0 : ui.sheet === 'min' ? 132 : ui.sheet === 'full' ? height.value - 110 : Math.round(height.value * 0.52)));
+// 第二版（?m=2）：抽屉上面还站着一条播放条（58 + 8），也算压住
+const insetBottom = computed(() => (width.value > 760 ? 0 : ui.m2 ? sheetPx(ui.sheet, height.value) + 66 : ui.sheet === 'min' ? 132 : ui.sheet === 'full' ? height.value - 110 : Math.round(height.value * 0.52)));
 watch([insetPx, insetBottom], ([a, b]) => stage.setInset(a, b), { immediate: true });
+// 第二版：抽屉此刻的高写进 --sheet-h（纸、播放条、刻钮、页签都跟着它，base.css 末尾那一段）；抽屉能拖（lib/sheetdrag.js）
+if (ui.m2) {
+  document.body.classList.add('m2');
+  watch([() => ui.sheet, height], () => document.documentElement.style.setProperty('--sheet-h', `${sheetPx(ui.sheet, height.value)}px`), { immediate: true });
+  initSheetDrag();
+}
 
 function applyMode() {
   const mode = route.meta.mode || 'home';

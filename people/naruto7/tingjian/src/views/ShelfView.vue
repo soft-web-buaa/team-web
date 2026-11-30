@@ -101,7 +101,7 @@ function visit(s) { router.push(`/place/${s.p.id}`); }
       <div>
         <p class="kicker">唱片架 · {{ N }} 个地方</p>
         <h1 class="h1">{{ fromMine ? '我的唱片架' : '每个地方一张唱片' }}</h1>
-        <p class="fine">{{ fromMine ? '你刻过的地方排在前面，黄标写着你在那里刻了几张；滚轮、方向键或左右拖着翻。' : '滚轮、方向键或左右拖着翻；点正对着你的那一张，把唱片抽出来。' }}</p>
+        <p class="fine">{{ ui.m2 && ui.narrow ? (fromMine ? '你刻过的地方排在前面，黄标写着你在那里刻了几张；左右滑着翻。' : '左右滑着翻；点正对着你的那一张，把唱片抽出来。') : fromMine ? '你刻过的地方排在前面，黄标写着你在那里刻了几张；滚轮、方向键或左右拖着翻。' : '滚轮、方向键或左右拖着翻；点正对着你的那一张，把唱片抽出来。' }}</p>
       </div>
       <button type="button" class="btn small ghost" @click="back">{{ fromMine ? '回到我的' : '回到留声机' }}</button>
     </header>

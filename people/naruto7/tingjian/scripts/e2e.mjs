@@ -697,6 +697,22 @@ t('手机：纸是底部抽屉', (await m.$eval('.paper', (el) => el.getBounding
 const msh = (await until(m, () => window.__stage.shutter(), null, 30000)) ? await m.evaluate(() => window.__stage.shutter()) : null;
 t(`手机：唱机上的快门看得见、够大（屏幕上直径 ${msh ? Math.round(msh.r * 2) : 0} 像素），四周没被抽屉和播放条压住`, !!msh && msh.r * 2 >= 30 && (await m.evaluate((s) => { const cv = document.querySelector('.stage canvas'); return [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dy]) => { const e = document.elementFromPoint(s.x + dx, s.y + dy); return e === cv || (e && e.closest('.labels')); }); }, msh)));
 await m.screenshot({ path: path.join(out, 'm-home.png') });
+// 手机第二版（11-30）：唱机露出来的那一块（顶栏底到播放条顶）够高；抽屉按住把手往上拖，落到全开，再拖回一半
+const room = await m.evaluate(() => Math.round(document.querySelector('.deck').getBoundingClientRect().top - document.querySelector('.top').getBoundingClientRect().bottom));
+t(`手机：唱机露出 ${room} 像素高（原来的版式只有 210）`, room >= 300);
+{
+  const g = await m.$eval('.paper .grip', (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + 10]; });
+  await m.mouse.move(g[0], g[1]); await m.mouse.down();
+  for (let k = 1; k <= 10; k++) { await m.mouse.move(g[0], g[1] - k * 30); await sleep(40); }
+  await sleep(150); await m.mouse.up(); await sleep(900);
+  const full = await m.evaluate(() => document.body.classList.contains('sheet-full') && document.querySelector('.paper').getBoundingClientRect().top < 120);
+  const g2 = await m.$eval('.paper .grip', (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + 10]; });
+  await m.mouse.move(g2[0], g2[1]); await m.mouse.down();
+  for (let k = 1; k <= 14; k++) { await m.mouse.move(g2[0], g2[1] + k * 30); await sleep(40); }
+  await sleep(150); await m.mouse.up(); await sleep(900);
+  const half = await m.evaluate(() => !document.body.classList.contains('sheet-full') && !document.body.classList.contains('sheet-min'));
+  t('手机：抽屉按住把手拖，往上落到全开、往下落回一半', full && half);
+}
 // 刻钮不压纸：抽屉里每颗看得见的按钮，中心点点下去落在它自己身上，不落在刻钮上
 const pressCovers = () => m.evaluate(() => {
   const press = document.querySelector('.press');

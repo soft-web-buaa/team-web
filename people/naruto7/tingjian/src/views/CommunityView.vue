@@ -129,7 +129,7 @@ const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) }
         </div>
         <Compose v-if="writing" @done="onPosted" @cancel="writing = false" />
         <div v-if="realRecent.length && !topic" class="real-strip">
-          <p class="h3">真刻的 · {{ realRecent.length }} 张<button v-if="realScenes.length" type="button" class="link fine" style="margin-left: 10px" @click="go({ tab: 'scene' })">{{ realScenes.length }} 场多机位 →</button></p>
+          <p class="h3">真刻的 · {{ realRecent.length }} 张<button v-if="realScenes.length" type="button" class="link fine tap" style="margin-left: 10px" @click="go({ tab: 'scene' })">{{ realScenes.length }} 场多机位 →</button></p>
           <ol class="discs"><DiscRow v-for="e in realRecent.slice(0, 3)" :key="e.id" :e="e" /></ol>
         </div>
         <p v-if="C.online === false" class="fine">连不上云：现在看到的是示例帖，发帖和回复要等连上。</p>

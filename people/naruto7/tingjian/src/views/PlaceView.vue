@@ -77,11 +77,11 @@ const n = (k) => all.value.filter((e) => e.tier === k).length;
 
 <template>
   <Paper v-if="place" :label="place.name">
-    <button type="button" class="link fine" @click="router.push('/')">← 回到整台唱机</button>
+    <button type="button" class="link fine tap" @click="router.push('/')">← 回到整台唱机</button>
     <p class="kicker" style="margin-top: 18px">{{ zone ? zone.name : '' }} · {{ place.b }}</p>
     <h1 class="h1">{{ place.name }}</h1>
     <p class="lede">{{ placeLede(pid) }}</p>
-    <p v-if="pid === 'XY04'" class="fine"><RouterLink to="/sand">在音乐厅，让唱盘唱一个音：沙画 →</RouterLink></p>
+    <p v-if="pid === 'XY04'" class="fine"><RouterLink to="/sand" class="tap">在音乐厅，让唱盘唱一个音：沙画 →</RouterLink></p>
     <div v-if="sleeve" class="sleeve">
       <img :src="photoUrl(sleeve.id, 'full')" alt="这里的一张照片（来自社区）" loading="lazy">
       <span class="tier">来自社区</span>
