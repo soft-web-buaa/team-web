@@ -143,6 +143,29 @@ console.log('— 1b. 唱机就是钟、换盘');
   t('整点自己换：过了七点，盘自己换成十九时', auto && (await st()).at == null);
 }
 
+// —— 1a. 屏风上「不听，直接进去」：跳过开场，楼要直接立好（11-30 组长：点了以后楼全没了）；西北角校界沿圆裁过，不出镜缘（stage/clip.js）——
+console.log('— 1a. 直接进去');
+{
+  const K = await browser.createBrowserContext();
+  // 自己开页面、等久一点：前面几节的页面还开着，软件渲染下舞台起得慢（open() 的 60 秒不够）；出错只记不通过，不打断后面
+  const q = await K.newPage();
+  q.setDefaultTimeout(150000);
+  try {
+    await q.setViewport({ width: 1440, height: 900 });
+    await q.bringToFront();
+    await q.goto(base + '?h=15', { waitUntil: 'load' });
+    await until(q, () => window.__stage && window.__stage.frames > 2, null, 150000);
+    await q.waitForSelector('.skip', { visible: true, timeout: 60000 });
+    await q.evaluate(() => document.querySelector('.skip').click());   // 元素自己的 click：鼠标按下会先被「按住听」接走
+    await q.waitForFunction(() => !document.querySelector('.screen'), { timeout: 8000 }).catch(() => {});
+    const ok = await until(q, () => window.__stage.risen() > 0.99, null, 30000);
+    t(`直接进去：屏风收了，楼都立着（最矮那块 ${(await q.evaluate(() => window.__stage.risen())).toFixed(2)}）`, ok && !(await q.$('.screen')) && (await q.evaluate(() => window.__stage.mode)) === 'home');
+    const far = await q.evaluate(() => window.__stage.campusR());
+    t(`西北角：校界和地块都在镜缘以内（最远 ${far} 米，连珠在 663）`, far <= 655);
+  } catch (e) { t(`直接进去：没跑完（${String(e.message).slice(0, 60)}）`, false); }
+  await K.close();
+}
+
 // —— 1c. 快门与拍立得（stage/shutter.js、photo.js、lib/snap.js）：唱机盘心外圈一颗钮，悬停出取景框，点了相纸退出来显影，收起 ——
 console.log('— 1c. 快门与拍立得');
 await go(p, '?h=10#/');

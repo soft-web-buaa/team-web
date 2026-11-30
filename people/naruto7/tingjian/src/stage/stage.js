@@ -17,6 +17,7 @@ import { attachSplat, detachSplat, stepSplat, splatState } from './splat.js';
 import { createField, FIELD } from './soundfield.js';
 import { createDome } from './dome.js';
 import { buildInlay } from './inlay.js';
+import { fitPlate } from './clip.js';
 import { buildChanger } from './changer.js';
 import { buildLathe } from './lathe.js';
 import { createSand } from './sand.js';
@@ -230,7 +231,10 @@ export function reveal({ quick = false } = {}) {
   cueAt = riseT0 + 4200;   // 校园立起来以后，快门扫一道光
   const target = S.mode === 'place' && S.place ? () => heroPose(S.place) : POSES[S.mode] || POSES.home;
   if (quick || !full('intro')) {
-    for (const o of G.zoneObj.values()) o.rise = quick ? 1 : o.rise;
+    // quick：楼直接立好。帧循环只在 rise < 1 时改楼高，揭幕前画过的几帧已经把楼压成 0.001，这里不放回去就一直是扁的
+    // （11-30 组长：屏风上点「不听，直接进去」，楼全没了）
+    if (quick) for (const o of G.zoneObj.values()) { o.rise = 1; o.bgroup.scale.y = 1; }
+    shadowDirty = true;
     play([{ to: target, dur: quick ? 1 : 900, ease: 'out' }]);
   } else {
     applyPose(grooveClose());
@@ -238,7 +242,7 @@ export function reveal({ quick = false } = {}) {
   }
   quality.after = performance.now() + 5200;
 }
-let pendingReveal = null, riseT0 = 0;
+let pendingReveal = null, riseT0 = 0, plateCampus = null;
 
 export function setInset(px, bottom = 0) {
   const a = Math.max(0, Math.round(px)), b = Math.max(0, Math.round(bottom));
@@ -1567,6 +1571,7 @@ function heroPass() {
 /** 搭舞台。canvas 与地名签的容器由页面给。返回 false = 这个浏览器画不出三维。 */
 export async function init(canvasNode, labelsNode, campus) {
   canvas = canvasNode; labelsEl = labelsNode;
+  plateCampus = fitPlate(campus);   // 西北角伸出盘心标签那一截沿圆裁掉（clip.js）
   const q = new URLSearchParams(location.search).get('q');
   try {
     const probe = document.createElement('canvas').getContext('webgl2');
@@ -1650,7 +1655,7 @@ export async function init(canvasNode, labelsNode, campus) {
   document.addEventListener('visibilitychange', () => { visible = !document.hidden; lastNow = 0; });
   requestAnimationFrame(frame);
   if (pendingReveal) { const p = pendingReveal; pendingReveal = null; reveal(p); }
-  window.__stage = { shutter: () => shutterScreen(), get mode() { return S.mode; }, get sand() { return G && G.sand ? G.sand.state() : null; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
+  window.__stage = { shutter: () => shutterScreen(), risen: () => Math.min(...[...G.zoneObj.values()].map((o) => o.bgroup.scale.y)), campusR: () => { let m = 0; const f = (r) => { for (let i = 0; i < r.length; i += 2) m = Math.max(m, Math.hypot(r[i], r[i + 1]) / 10); }; plateCampus.campus.forEach(f); plateCampus.zones.forEach((z) => z.tiles.forEach((t) => t.r.forEach(f))); return Math.round(m); }, get mode() { return S.mode; }, get sand() { return G && G.sand ? G.sand.state() : null; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
     shows, get season() { return seasonCur; }, get pos() { return position(); }, get playing() { return playing(); }, get clip() { return current && current.e.id; },
     heroLift: (pid) => G.heroObj.get(pid)?.lift ?? null, crowd: (pid) => (S.data ? S.data.values.get(pid) ?? 0 : null), get dataForm() { return S.data ? S.data.form : null; }, get revealed() { return revealed; },
     pinScreen: (pid) => { const o = G.pinObj.get(pid); const v = o.group.position.clone().setY(o.group.position.y + o.head.position.y - 2).project(G.camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },

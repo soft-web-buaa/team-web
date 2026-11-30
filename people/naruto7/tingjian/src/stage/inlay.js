@@ -211,25 +211,14 @@ export function buildInlay({ scene, campus, LABEL_R }) {
     }
     // 填满：须上分枝从长到短，分不到的空处起小须，再分一轮细枝、起一轮更小的须，最后的缝补贝珠
     branch([150, 110, 80, 56, 40, 28], 2.2, 1); seeds(40, 14, 1); branch([28, 20, 14], 1.6, 1); seeds(16, 7, 0.8); specks(3.2);
-    // 连珠一圈、弦纹一道。西北角校界伸出弦纹（309° 伸到 692 米），连珠和弦纹在那里断开，断口各收一颗大一点的珠：镜缘让开校园，不从地块底下穿过去
-    const freeAt = (psi, r) => at(prof, psi) < r - 3;
+    // 连珠一圈、弦纹一道（西北角伸出来的那一截校园已经沿圆裁掉，clip.js）
     const nb = Math.round((TAU * BEADS) / 5.2);
     for (let i = 0; i < nb; i++) {
       const [x, y] = P((i / nb) * TAU, BEADS), th = 0.3 + 0.5 * R();
-      if (!freeAt((i / nb) * TAU, BEADS)) continue;
       g.fillStyle = PEARL; g.beginPath(); g.arc(x, y, 1.05, 0, TAU); g.fill();
       gt.fillStyle = `rgb(${Math.round(th * 255)},${Math.round(th * 255)},${Math.round(th * 255)})`; gt.beginPath(); gt.arc(x, y, 1.6, 0, TAU); gt.fill();
     }
-    const arcRun = (a0, a1) => {
-      for (const [ctx, col, w] of [[g, PEARL, 1.5], [gt, '#9a9a9a', 2.2]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, RING, a0 - Math.PI / 2, a1 - Math.PI / 2); ctx.stroke(); }
-    };
-    const NS = 2880, ok = Array.from({ length: NS }, (_, i) => freeAt((i / NS) * TAU, RING)), s0 = ok.indexOf(false);
-    if (s0 < 0) arcRun(0, TAU);
-    else for (let k = 1, run = null; k <= NS; k++) {
-      const i = (s0 + k) % NS;
-      if (ok[i] && run == null) run = s0 + k;
-      if (!ok[i] && run != null) { const a0 = (run / NS) * TAU, a1 = ((s0 + k - 1) / NS) * TAU; arcRun(a0, a1); dot(...P(a0, RING), 1.9); dot(...P(a1, RING), 1.9); run = null; }
-    }
+    for (const [ctx, col, w] of [[g, PEARL, 1.5], [gt, '#9a9a9a', 2.2]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, RING, 0, TAU); ctx.stroke(); }
   });
   // 珍珠层的生长纹：膜厚上叠一层细条纹（沿一个斜向），片里的颜色才是一缕一缕的
   {
