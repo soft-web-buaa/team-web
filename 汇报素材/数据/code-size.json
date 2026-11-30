@@ -1,0 +1,83 @@
+{
+ "source": "worktree 43016f5，源码扩展名 .js/.vue/.mjs/.css/.html，排除 node_modules/dist/.data/.e2e/.deploy",
+ "files": 138,
+ "lines": 20438,
+ "by_dir": {
+  "src": 16277,
+  "scripts": 1542,
+  "cloudfunctions": 1310,
+  "server": 1122,
+  "public": 133,
+  "(root)": 54
+ },
+ "by_ext": {
+  ".js": 12553,
+  ".vue": 3870,
+  ".mjs": 3731,
+  ".css": 267,
+  ".html": 17
+ },
+ "top_files": [
+  {
+   "lines": 2615,
+   "path": "src\\stage\\scene.js"
+  },
+  {
+   "lines": 1750,
+   "path": "src\\stage\\stage.js"
+  },
+  {
+   "lines": 782,
+   "path": "server\\api.mjs"
+  },
+  {
+   "lines": 782,
+   "path": "cloudfunctions\\api\\server\\api.mjs"
+  },
+  {
+   "lines": 729,
+   "path": "scripts\\e2e.mjs"
+  },
+  {
+   "lines": 526,
+   "path": "src\\lib\\library.js"
+  },
+  {
+   "lines": 383,
+   "path": "src\\stage\\inlay.js"
+  },
+  {
+   "lines": 373,
+   "path": "src\\stage\\datafx.js"
+  },
+  {
+   "lines": 341,
+   "path": "src\\lib\\galaxy.js"
+  },
+  {
+   "lines": 313,
+   "path": "src\\views\\CommunityView.vue"
+  },
+  {
+   "lines": 292,
+   "path": "scripts\\check-api.mjs"
+  },
+  {
+   "lines": 271,
+   "path": "src\\kesheng\\web\\plan3d\\sounds.js"
+  },
+  {
+   "lines": 267,
+   "path": "src\\styles\\base.css"
+  },
+  {
+   "lines": 246,
+   "path": "src\\lib\\community.js"
+  },
+  {
+   "lines": 244,
+   "path": "src\\stage\\soundfield.js"
+  }
+ ],
+ "tracked_files_origin_main": 891
+}

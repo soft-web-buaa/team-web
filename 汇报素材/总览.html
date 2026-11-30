@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>听见校园 · 材料索引</title>
+<style>
+  :root{
+    --ink:#1c2430; --ink2:#4a5568; --paper:#f6f1e7; --paper2:#efe7d8;
+    --navy:#182433; --gold:#e6be3a; --line:#d8ccb8; --red:#a63a2b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;line-height:1.7;letter-spacing:.01em}
+  .wrap{max-width:1180px;margin:0 auto;padding:48px 32px 96px}
+  header{background:var(--navy);color:var(--paper);border-radius:18px;padding:44px 44px 36px;position:relative;overflow:hidden}
+  header::after{content:"";position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;border:1px solid rgba(230,190,58,.25);box-shadow:0 0 0 40px rgba(230,190,58,.06),0 0 0 80px rgba(230,190,58,.04)}
+  header .kicker{color:var(--gold);font-size:13px;letter-spacing:.35em;margin-bottom:18px}
+  header h1{font-size:44px;line-height:1.25;font-weight:700;letter-spacing:.06em}
+  header .sub{margin-top:14px;color:#c9c2b4;font-size:15px;max-width:720px}
+  header .meta{margin-top:22px;font-size:13px;color:#8f9aab;display:flex;gap:22px;flex-wrap:wrap}
+  header .meta b{color:var(--gold);font-weight:600}
+  h2{font-size:24px;margin:56px 0 6px;letter-spacing:.08em;display:flex;align-items:baseline;gap:12px}
+  h2 .n{color:var(--gold);font-size:14px;letter-spacing:.2em}
+  .lead{color:var(--ink2);font-size:14.5px;margin-bottom:22px}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g5{grid-template-columns:repeat(5,1fr)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .card h3{font-size:15px;letter-spacing:.04em;margin-bottom:8px}
+  .card p{font-size:13.5px;color:var(--ink2)}
+  .card .tag{display:inline-block;font-size:11px;letter-spacing:.12em;color:var(--red);border:1px solid rgba(166,58,43,.35);border-radius:999px;padding:1px 8px;margin-bottom:8px}
+  .score .card{display:flex;flex-direction:column;gap:6px}
+  .score .w{font-family:Georgia,serif;font-size:30px;color:var(--navy);line-height:1}
+  .score .w small{font-size:12px;color:var(--ink2);margin-left:4px}
+  .score .dim{font-size:12px;color:var(--ink2)}
+  .score .map{font-size:12px;color:var(--red);letter-spacing:.02em}
+  /* timeline */
+  .tl{position:relative;margin-top:10px;padding-left:26px;border-left:2px solid var(--line)}
+  .tl .item{position:relative;padding:0 0 26px 22px}
+  .tl .item::before{content:"";position:absolute;left:-33px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid var(--gold)}
+  .tl .item.key::before{background:var(--gold);box-shadow:0 0 0 5px rgba(230,190,58,.18)}
+  .tl .date{font-size:12px;color:var(--red);letter-spacing:.12em;margin-bottom:3px}
+  .tl .ttl{font-size:16px;font-weight:600;margin-bottom:4px}
+  .tl .desc{font-size:13.5px;color:var(--ink2)}
+  .tl .ev{font-size:12px;color:#8a7f6b;margin-top:4px}
+  /* chain */
+  .chain{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:8px}
+  .chain .box{flex:1 1 150px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .chain .box b{display:block;font-size:13px;color:var(--red);letter-spacing:.1em;margin-bottom:4px}
+  .chain .box span{font-size:13px;color:var(--ink2)}
+  /* tree */
+  pre.tree{background:var(--navy);color:#d9d2c2;border-radius:12px;padding:22px 24px;font-family:Consolas,"Courier New",monospace;font-size:12.5px;line-height:1.7;overflow:auto}
+  pre.tree .y{color:var(--gold)}
+  /* mechanism */
+  .mech{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .mech .card b{color:var(--navy)}
+  /* numbers */
+  .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:8px}
+  .nums .card{text-align:center;padding:20px 10px}
+  .nums .v{font-family:Georgia,serif;font-size:34px;color:var(--navy);line-height:1}
+  .nums .l{font-size:12px;color:var(--ink2);margin-top:8px;letter-spacing:.06em}
+  /* ppt table */
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}
+  th,td{padding:10px 14px;border-bottom:1px solid #eee6d8;text-align:left;vertical-align:top}
+  th{background:var(--paper2);font-size:12px;letter-spacing:.1em;color:var(--ink2);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td.pg{color:var(--red);font-family:Georgia,serif;font-size:15px;white-space:nowrap}
+  .quote{background:#fff;border-left:4px solid var(--gold);border-radius:0 10px 10px 0;padding:18px 22px;margin:16px 0;font-size:15.5px}
+  .quote i{color:#8a7f6b;font-size:12.5px;font-style:normal;display:block;margin-top:8px}
+  .files{font-size:13.5px;color:var(--ink2)}
+  .files code{background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:12.5px;color:var(--navy)}
+  footer{margin-top:70px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:#8a7f6b;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  @media (max-width:900px){.g2,.g3,.g5,.mech,.nums{grid-template-columns:repeat(2,1fr)}header h1{font-size:32px}.wrap{padding:24px 16px 60px}}
+  @media print{body{background:#fff}.wrap{max-width:none;padding:0}header{border-radius:0}.card,table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">听见校园 · TINGJIAN CAMPUS · 2026.11.30</div>
+  <h1>有些声音，比我们在这里待得久。</h1>
+  <div class="sub">工程组交付的材料索引：原始素材、结构化时间线与出处。不含讲稿/PPT 成品；『PPT 结构/记忆点』为早期注记，展示组可忽略。</div>
+  <div class="meta">
+    <span>团队 <b>6 人</b> · 北航《走进软件》</span>
+    <span>开发 <b>12 个开发日</b>（11/20–12/01）</span>
+    <span><b>149</b> 提交 · <b>34</b> PR · <b>139</b> 项 e2e 通过</span>
+    <span>线上：sure-fish-d0gpj5x9pb635dbb5-1539820249.tcloudbaseapp.com</span>
+  </div>
+</header>
+
+<h2><span class="n">01</span>评分表 → 我们拿什么打</h2>
+<p class="lead">团队实践项目答辩评分表（课程 PDF 第 7 页，共 100 分）。左列是评分项，右列是对应的材料位置。</p>
+<div class="grid g5 score">
+  <div class="card"><span class="tag">创意</span><div class="w">10<small>分</small></div><div class="dim">立意新颖 · 现实意义</div><div class="map">→ 01 全文 / 04 金句</div></div>
+  <div class="card"><span class="tag">技术</span><div class="w">30<small>分</small></div><div class="dim">需求架构 10 · 前端美工 10 · 后端部署 10</div><div class="map">→ 02 §4 / 01 §3</div></div>
+  <div class="card"><span class="tag">功能</span><div class="w">20<small>分</small></div><div class="dim">完整性 10 · 用户体验 10</div><div class="map">→ 02 §3 / 03 §5</div></div>
+  <div class="card"><span class="tag">合规</span><div class="w">10<small>分</small></div><div class="dim">版权 · 隐私 · 引用</div><div class="map">→ 02 §4 / 04 §5</div></div>
+  <div class="card"><span class="tag">汇报</span><div class="w">10<small>分</small></div><div class="dim">PPT · 表达 · 逻辑 · 时间</div><div class="map">→ 00 §3–4</div></div>
+</div>
+<div class="grid g2" style="margin-top:14px">
+  <div class="card"><span class="tag">团队协作</span><div class="w" style="font-family:Georgia,serif;font-size:30px;color:var(--navy)">20<small style="font-size:12px;color:var(--ink2)">分</small></div><div class="dim">分工 10 · 项目管理 10（迭代计划 / 例会纪要 / 风险识别与调整 / 按时完成）</div><div class="map">→ 03 §1–4；例会纪要待补（06）</div></div>
+  <div class="card"><span class="tag">一句话策略</span><p>创意与技术是强项，讲透；协作靠证据链（ADR / 风险表 / 交接卡 / 四视角评审）；汇报分自己不丢——结构清楚、时间卡死、演示不出错。</p></div>
+</div>
+
+<h2><span class="n">02</span>创意思路时间轴</h2>
+<p class="lead">从 49 个点子到一台留声机。每个节点都有日期与出处（细节见 <b>01-创意思路脉络.md</b>）。</p>
+<div class="tl">
+  <div class="item key">
+    <div class="date">11/18 – 11/21 · 发散</div>
+    <div class="ttl">49 点长名单 + 混搭法 + 35 个验证脚本</div>
+    <div class="desc">三条考量筛点子：能不能做/工期、亮点与叙事、竞品是否内卷。把点子拆成「零件」再混搭：5 个方案 + 5 个狂想 + 7 条混搭想法 + 14 条放弃清单。能被脚本验证的先算一遍。</div>
+    <div class="ev">证据：创意提案/ 长名单 v2、混搭创意补充、混搭实验脚本</div>
+  </div>
+  <div class="item key">
+    <div class="date">11/22 · 组会</div>
+    <div class="ttl">定题：校园声音记忆地图（在刻声的基础上推）</div>
+    <div class="desc">六人提案同权，过五关：可行性 / 标新立异 / 刺 / 现实意义 / 数据留存。〔待核：组会纪要〕</div>
+    <div class="ev">证据：_handoff/STATUS-20261119.md · 项目记忆</div>
+  </div>
+  <div class="item">
+    <div class="date">11/23 · 收敛</div>
+    <div class="ttl">声音上位、图片为辅；社区内核 = 情感 · 记忆 · 共鸣</div>
+    <div class="desc">从一版点子池收束成一个内核 + 四个坐标：何处（留声机）/ 众人（社区）/ 何时（年轮）/ 我（我的）。</div>
+    <div class="ev">证据：决策 0003；原话 11-23</div>
+  </div>
+  <div class="item key">
+    <div class="date">11/24 · 推倒重来</div>
+    <div class="ttl">六条组会要求 → DESIGN.md v1 → 决策 0001–0006</div>
+    <div class="desc">屏风（玄关与洞天）、过场预算（秀一次就够）、钟点唯一色源、四板块四坐标、刻声嵌入、云优先数据。当天重做。</div>
+    <div class="ev">证据：素材-历史对话提炼 §1；docs/decisions/0001–0006</div>
+  </div>
+  <div class="item">
+    <div class="date">11/25 – 11/26 · 深化</div>
+    <div class="ttl">数据地图 3D（星云/夜景/曲面/注满）· 年轮改星系 · 「后来」纸签</div>
+    <div class="desc">学会用「密度不变」的算法解决数据一多就臃肿的问题；朝花夕拾的启发让「时间」延伸到录下之后。</div>
+    <div class="ev">证据：DESIGN §7b/7c；重做版/1125、1126 讨论材料</div>
+  </div>
+  <div class="item">
+    <div class="date">11/27 · 真实</div>
+    <div class="ttl">15 段真录音入馆 · 「那一晚」</div>
+    <div class="desc">真实录音从 0 到 15 段；同一晚多处录音变成一条可跟着走的时间叙事。首页第一次出现「真」标记。</div>
+    <div class="ev">证据：PR #32；gather.mjs 清单</div>
+  </div>
+  <div class="item key">
+    <div class="date">11/28 – 11/30 · 冲刺</div>
+    <div class="ttl">质感 + 物理 + 物：漆面描金 · 声场 · 构件库 · 声穹 · 克拉尼沙画 · 快门</div>
+    <div class="desc">不是加功能，是补三个短板：建筑经得起放大、声音经得起追问、第一眼经得起看。收口 e2e 106 项全过，部署 95 文件。</div>
+    <div class="ev">证据：CC产出/、e2e-1130e.log、deploy-web-1130b.log</div>
+  </div>
+</div>
+
+<h2><span class="n">03</span>创意逻辑链（一页纸）</h2>
+<p class="lead">问题 → 洞察 → 概念 → 结构 → 视觉 → 交互 → 证据。每一环都有具体问题要解决。</p>
+<div class="chain">
+  <div class="box"><b>问题</b><span>校园声音会随改造消失；地图只有地点，没有时间与听觉。</span></div>
+  <div class="box"><b>洞察</b><span>一张盘 = 10 秒 + 地点 + 时刻，这个最小单元成立（刻声已验证）；缺的是「谁和谁之间发生了什么」。</span></div>
+  <div class="box"><b>概念</b><span>一台放了很多年的留声机——校园是盘心，刻纹是学期，一张盘是某人在某处某刻的十秒。</span></div>
+  <div class="box"><b>结构</b><span>四个板块 = 一段声音的四个坐标；「刻十秒」是全站常驻的一颗钮。</span></div>
+  <div class="box"><b>视觉</b><span>屏风 → 唱机 → 唱片/刻纹 → 针 → 声场 → 钟点 → 年轮 → 社区。</span></div>
+  <div class="box"><b>交互</b><span>按住听 / 刻十秒 / 搓盘 / 拖时针 / 钉回声 / 跟着走 / 翻唱片架。</span></div>
+  <div class="box"><b>证据</b><span>15 段真录音 + 231 张概念盘 + 41 段史料；139 项 e2e 通过（12-01）；线上可访问。</span></div>
+</div>
+
+<h2><span class="n">04</span>工作树与里程碑</h2>
+<p class="lead">计划与实际的差距，本身就是一个可讲的取舍（详见 <b>02</b>）。</p>
+<pre class="tree">soft-web-buaa/team-web  <span class="y">origin/main 1764b8a</span>
+├─ 筹备 11/18–21   规则/里程碑/模板/创意长名单
+├─ M0 11/22–23     首版 MVP、社区层、刻声导入        PR #15–21
+├─ M1 11/24        首页改留声机、四板块、真上云      PR #23–27（峰值 28 提交/日）
+├─ M2 11/25–27     数据地图、合辑、材质、唱片架      PR #31–34
+├─ M3 11/27        功能冻结（计划）→ 实际延后 1 天
+└─ M4 11/28–11/30  声场、构件库、声穹、沙画、快门    e2e 106 过 / 0 不过；部署 95 文件
+   worktree：主仓 main ｜ .claude/worktrees/tingjian-yiwan（主站）｜ _协作/wt-qqmail（登录邮箱）</pre>
+
+<h2><span class="n">05</span>协作机制与数字</h2>
+<div class="grid g3 mech">
+  <div class="card"><b>① 会议与节奏</b><p>周日组会 15:50–18:15 主 208；日常微信/腾讯会议沟通；GitHub 留痕。教训：例会纪要没落盘 → 用决策记录/交接卡补。</p></div>
+  <div class="card"><b>② 决策机制</b><p>ADR 化：决策 0001–0006 写背景/选项/代价/没验证的；组长拍板；关键原话带日期进 MEMORY。</p></div>
+  <div class="card"><b>③ 沟通渠道</b><p>微信＝公告/收工/求助/素材；GitHub＝唯一代码与证据链；AI 总线＝执行派单（MCP + inbox/outbox + RESULT 回执）。</p></div>
+  <div class="card"><b>④ AI 流水线</b><p>「CC 出脑子，Lead 出手」：CC 改码/跑 e2e/部署；Lead 批量文件/长命令/日志/出图；硬边界（Lead 不碰 git、不部署）。</p></div>
+  <div class="card"><b>⑤ 交接与备份</b><p>交接卡 L0–L5 + 五题自检；接手提示词；收工条；冗余备份；worktree 隔离两份工作区。</p></div>
+  <div class="card"><b>⑥ 验收与质量</b><p>完成 = 能跑 + 一条可复跑命令 + 输出；同一张截图 sha256 不变 = 零产出；四视角评审 24 条、采纳 8 条。</p></div>
+</div>
+<div class="nums">
+  <div class="card"><div class="v">149</div><div class="l">提交 · 12 个开发日</div></div>
+  <div class="card"><div class="v">34</div><div class="l">PR 合入</div></div>
+  <div class="card"><div class="v">139</div><div class="l">e2e 通过（12-01，1 项偶发不过）</div></div>
+  <div class="card"><div class="v">15</div><div class="l">段真实录音</div></div>
+  <div class="card"><div class="v">95</div><div class="l">文件上线</div></div>
+</div>
+
+<h2><span class="n">06</span>文件索引</h2>
+<div class="files">
+  <p><code>00-总纲与使用说明.md</code> 评分映射 / PPT 结构 / 讲稿骨架 / 红线</p>
+  <p><code>01-创意思路脉络.md</code> 核心：三条源流 / 四阶段 / 逻辑链 / A-B 选择 / 被否清单 / 讲法</p>
+  <p><code>02-开发历程与工作树.md</code> 时间轴 / 工作树 / 架构 / 数字 / 事故与修复</p>
+  <p><code>03-团队协作与沟通.md</code> 六人分工 / 组织机制 / 风险调整 / 证据清单</p>
+  <p><code>04-关键决策与金句库.md</code> 决策表 / 金句 / 22 问速答 / 不能说的话</p>
+  <p><code>05-视觉素材清单.md</code> 按页面组织的图片路径（封面/创意/对比/过程）</p>
+  <p>原始聊天、会议记录（<code>喂料/</code>）和抓取指南（06）只在组长本机的完整版里，公开版没有放。</p>
+</div>
+
+<footer>
+  <span>听见校园 · 材料索引 · 2026-11-30 · 工程组交付，本地文件，不进公开仓库</span>
+  <span>出处与数字口径见各 md；材料真实性边界见 00 §5。</span>
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,147 @@
+﻿hash,date,author,subject,files,ins,del
+43016f5929a3e516686a24e478b2a3b0c5a22501,2026-11-30,naruto7,fix: 直接进去后楼立好；西北角校界沿圆裁成弧角,4,77,16
+1764b8abbadc919c7c6751dca8b0bd4a99283999,2026-11-30,naruto7,feat: 螺钿缠枝铺满、镜缘给西北角校界让位，桌面快门放大,2,115,15
+85bf62b63ff2f011d8fe45f68c3c1b44b4bd485c,2026-11-30,naruto7,feat: 唱机上的快门与拍立得：多帧累积拍照、显影、取景框,9,486,4
+96aa84f6bb7c2f0883a6f8e5b463105fd4029468,2026-11-30,naruto7,feat: 克拉尼沙画第二三步：舞台沙模式、沙画页、合成音、入口、每段声音的沙画,10,336,10
+cb599b0f1e90e2d1467ed68638457f914912fe83,2026-11-30,naruto7,feat: 克拉尼沙画第一步：圆板振型表、沙的模拟和回归,5,307,0
+6ab8e17d625f8ada1720ebc9eeb5fac8d0e83c53,2026-11-30,naruto7,test: 盖章走查：顶栏入口、错码、重寄、登出后 401、章过期,4,64,13
+ce3423131b3e23dc5c064310f13d8890b501a650,2026-11-30,naruto7,feat: 登录前端：顶栏的章、盖章错误分流、我的页换设备,9,156,56
+37ca28892860cbb26d30e5dca61f4fc6ee0ea20a,2026-11-30,naruto7,feat: 进站屏风改成黑漆螺钿屏：黄铜屏框、四扇缠枝贝片随鼠标流光,2,171,8
+b7ff02a2b6a434d266d4903aa80de5009c386956,2026-11-30,naruto7,feat: 空间声：声音从正在放的地点来，跟着镜头转，隔着楼变闷,4,82,3
+5ababcdfd6863e7d95d5a3889249621cecae0cb6,2026-11-30,naruto7,feat: 传一段录好的声音 + 声纹；发件箱发着时来新的会再发一轮,8,248,10
+06528a5920a27dab4252bea0d80aa48e8dde7d2f,2026-11-30,naruto7,fix: 凑近看刻槽：对准唱针那一圈，槽有 V 形两壁、槽底和亮沿,2,13,5
+b5c0eef3e63a54914cd3eed4761e17ecd09adce2,2026-11-30,naruto7,feat: 唱片架封套：精修的五处换实拍，其余重拍新模型照，精修的排前,22,56,15
+254f3cb372607c0efd831b52f5ff528f8a6e2b99,2026-11-30,naruto7,feat: 逸夫科学馆进地点（XY19），能点进去单独抬起来,3,8,2
+9ee485f29733f407708829b251b44beec9cfd4ae,2026-11-30,naruto7,fix: 点进楼后楼消失：镜头动画进度夹在 0–1,1,3,1
+10aaa6e474166346e09809bd9a801e0d16e4c7a9,2026-11-30,naruto7,feat: 现场刻盘：刻刀随声音颤，切下的丝卷成弹簧，刻完松开飘散,2,209,3
+8eca97b068773e4b3715468c1d8d0cec3099631b,2026-11-29,naruto7,Merge remote-tracking branch 'origin/main' into feature/tingjian-yiwan-zimu-naruto7,0,0,0
+47f3f2adbad3407387d0fe1c8affcd056d47ae62,2026-11-29,naruto7,feat: 侧面换片：后沿钟点片仓，玻璃片从西边滑进来，光幕扫过换光,5,332,26
+f245565b0f3a9e06bb2e3abf3cc8c6ca498ab2fd,2026-11-29,naruto7,Merge pull request #39 from soft-web-buaa/feature/qqmail-yanzheng-naruto7,0,0,0
+35776c19ff59b77a41e2abe3f904f639fd2bf5d2,2026-11-29,naruto7,docs: 记一条云库 code 字段坑（学号盖章线上 500）,1,1,0
+3122e20e7a712967cdfdf6072ab044081b00e62b,2026-11-29,naruto7,fix: 学号验证码走通 QQ 邮箱，验证码哈希字段改名 codeHash,5,119,9
+0d3545552e4e4f8af273a4fedf75267521603da3,2026-11-29,naruto7,feat: 星云里的细流改走那一晚的真实路线,4,66,42
+12c9326fd50d8ccc793243bad90fc48113dcd9f5,2026-11-29,naruto7,feat: 数据地图星云与声穹同一群粒子，换画法时飞过去,5,107,95
+49b142268e809b1b82675ea23d5f3feeae6a0c93,2026-11-29,naruto7,feat: 声穹与螺钿镜样机,5,524,10
+c1b4030a380317de5b319704c0443d4d716c0c83,2026-11-29,naruto7,feat: 校园南路三栋各有性格：博物馆拱门、晨兴山花、逸夫红砖,2,307,9
+ce82c8b1b5952a689176361d43731a4812ec9f56,2026-11-29,naruto7,feat: 唱机就是钟：盘沿地支钟、整点换盘、换盘键与拨盘沿,8,340,47
+7c6bb1c53d24ce7138ba949893c8893b156eb551,2026-11-29,naruto7,fix: 网址没写 ?h= 时钟不再定在零点,1,2,1
+e16e1cb519eb7d99b6d5d910485204f26d86c4b1,2026-11-29,Sh1yuhang2008,feat: 添加 pictureeast 照片素材压缩包,1,0,0
+be552f961465fd0dc34f749aadb3285876d522bc,2026-11-29,naruto7,feat: 此刻电台，进站后一张接一张放此刻前后 45 分钟的声音,6,127,3
+2a170a472943701e5e19ee2e8c9cde13d824821a,2026-11-29,naruto7,fix: 游泳馆南边放回那栋楼，知行楼不算南区公寓,1,1,1
+0045c98f4787a86fb6bd7368f5e32a2de57b087b,2026-11-29,naruto7,fix: TD 打卡走廊改成露天障碍道，不再是 16 米高的楼,4,28,4
+7cbed198d3474e4e8d884dedce0aec52b4655836,2026-11-29,naruto7,feat: 地点改成 18 处，楼按归属进地点，没收的楼只浮出名字,13,69,31
+e596bbfa59b41aba2ac14a69a553e2b1381c5242,2026-11-29,naruto7,fix: 一张盘放完，整站天色自己回到此刻,2,11,3
+65dd9c94de6f681b85c95ae34db0ec8ab96f3079,2026-11-29,naruto7,feat: 那一晚只挑本人同意上首页的，按此刻钟点挑，署真名,6,47,11
+ccfaa09cd2c1cd1f462355ef69137e3d6985c8bf,2026-11-29,naruto7,feat: 年轮星空学年刻在轨道上，钟点换十二地支，删右下角计数,2,341,323
+05e36403e8497117a1b19226d5e7a2f5a332f924,2026-11-29,naruto7,feat: 压顶按机位距离夸大，首页看得见屋面黄铜边,1,23,4
+0cbe08d3486aeb39ff4912702f0c63df998adeb2,2026-11-29,naruto7,chore: WIP 构件库第一版（首页尺度看不出，待续）,1,55,8
+67c5ce3d0b3f9b84a4261026e008319f493d3062,2026-11-28,naruto7,feat: 首页机位拉近，校园撑满盘心,1,2,1
+f41a57897db162e730d127ac6dd2e43eeb57bad5,2026-11-28,naruto7,Merge pull request #38 from soft-web-buaa/feature/tingjian-yiwan-zimu-naruto7,0,0,0
+e77859d77b0c0635cb170dc5d6df67f81ad4dbb8,2026-11-28,naruto7,feat: 声场：声音从录下它的地方传开，楼挡、楼缝绕,3,296,6
+5bf2db5affe6e19442c9904aef939b37894851ee,2026-11-28,naruto7,feat: 盘面默认改成藏青漆面加描金,1,34,9
+3fee257afc2c7ddf50af794428e422d870e20e12,2026-11-28,naruto7,Merge pull request #37 from soft-web-buaa/feature/tingjian-yiwan-zimu-naruto7,0,0,0
+d51070b2d3a4bee59626fabc4af01d8d0efffd26,2026-11-28,ltn5801,chore: 添加校园声景采集的声音和照片 (#36),62,0,0
+aea551daa1bf791514b669a50c5d08821fd3a220,2026-11-28,naruto7,feat: 首页首屏改成「那一晚」，钟点列表退到它下面,3,19,5
+d893b2388ebb8756c69107200260f4e818bb757a,2026-11-28,naruto7,fix: 屏风四段从前读全：每扇渐变与墨色一起挑，手机纸落下半屏,4,70,13
+e1b6fbd9564812eade495eaff81a4458edd2cf62,2026-11-28,naruto7,feat: 真录音前置：首页钉最近一张真录音，地点页与广场先说真的,5,45,11
+7bb819986ceeabc16a362b6d45c832407aebff7a,2026-11-28,naruto7,fix: 手机端刻钮缩成圆钮站到抽屉上沿，不再压住纸面按钮,4,36,6
+3aba65741e6f0faceab2fe410abf8a8260344d52,2026-11-28,Sh1yuhang2008,feat: 添加个人照片素材压缩包（分 2 卷）,2,0,0
+0f28e45ad43dab6f6a70361bd3917ad7b7e0fdc1,2026-11-28,naruto7,feat: 主楼门廊立体化并修队列竞态,4,200,19
+eee1dd1293f7d06b9f947db0b67c9219f2c415be,2026-11-28,Confused-Tree,docs: 新增AIfeedback目录并放入四份评审报告 (#35),4,476,0
+7518e8966bcf9d1071ac88cd989ded8970a5d6a2,2026-11-27,naruto7,feat: 听见校园「那一晚」做成纪录片字幕：舞台上一处一张大字卡，首页入口带路线缩略,6,198,10
+b4d4e8c2a8570de32737e1d6a4f02ecadb729169,2026-11-27,naruto7,Merge pull request #34 from soft-web-buaa/feature/tingjian-shangchuan-naruto7,0,0,0
+33abbd53b153e2640e3f5ae3883630ea312f9e58,2026-11-27,naruto7,fix: 听见校园线上上传改发 text/plain，绕开网关对 JSON 请求体 100 KB 的上限,4,6,3
+1620014abc6eab7bb6558ba93ca7d32dcd37b67c,2026-11-27,naruto7,Merge pull request #31 from soft-web-buaa/docs/tex-sources,0,0,0
+dc6d7ba3eb3a86b4525a1a87cfe7d945866380b4,2026-11-27,naruto7,Merge pull request #33 from soft-web-buaa/feature/tingjian-yiwan-naruto7,0,0,0
+edff9284ab11eaa2af2d926ebd82f8ef219ab33d,2026-11-27,naruto7,feat: 听见校园夜景写实：亮窗分灯种成串、月光冷蓝与路灯暖光,3,33,6
+9e43d05f80851eb0a7a292ea54ca8c9254377034,2026-11-27,naruto7,feat: 听见校园真实录音入馆（Sh1yuhang2008 采集 15 段）与「那一晚」跟着走,12,460,26
+377e78d3912d4277d402e8b9a1b90b5691ef3f3c,2026-11-27,naruto7,fix: 走查等退出重载后再验盖章处，两页不同时渲染，忽略 favicon,1,8,3
+dfa1436ce38b0b6ff66195e082d18f1038d96d8c,2026-11-27,naruto7,fix: 夜里压暗并磨糙唱盘金属边，去掉唱臂处的紫白光团,2,7,4
+c91c4310458ae8de99a0e23acd825b9d61e4f455,2026-11-27,Sh1yuhang2008,Merge pull request #32 from soft-web-buaa/feature/people-sh1yuhang2008-sounds,0,0,0
+54c3281b28bf09209291151f8bf463f1e352ffc0,2026-11-27,Sh1yuhang2008,feat: 添加个人采集校园声音素材 sounds 15 段,15,0,0
+22e99fa5df31b2cef1f124b5b5e3226c165b5116,2026-11-26,naruto7,docs: 听见校园设计蓝图补 11-26 夜这一轮（后来、材质、splat 通路、没做的）,1,11,0
+ff4e7a3d93ed115c621c7274db41a6b77f3a9bd0,2026-11-26,naruto7,fix: 听见校园走查按页签文字点「回应我的」，加页签不再错位,1,1,1
+606ddd6696e9259ae7d342518c4921505dc56991,2026-11-26,naruto7,feat: 听见校园屋顶按楼配五种真实屋面色，楼脚与树下加地面接触影,1,79,10
+7a7cb5808a396c91deb1f7e3ab0a4c96500e9a1d,2026-11-26,naruto7,docs: 素材来源补记听见校园用到的七张 Poly Haven CC0 贴图,1,17,0
+2c2837565926644921b6d69131b614d18e968b6c,2026-11-26,naruto7,feat: 听见校园重点楼 splat 特写通路（Spark 按需加载，没有 splat 回退纸模）,7,169,1
+de6aadfa4f5b88087dcb2f51efa4d058f9b58896,2026-11-26,naruto7,style: 听见校园全站质感：纸面纤维与分层阴影、字阶与行距、控件状态、手机触控目标,17,186,115
+f586b4ace3138631f9e0f60711e5171591db4305,2026-11-26,naruto7,feat: 听见校园校园模型加材质：墙屋顶地面贴图、楼脚接触影、树冠层次；盘心去掉路线方框,6,201,26
+8842242e97b411ece382f78c36a040885c82863b,2026-11-26,naruto7,feat: 听见校园「后来」：刻盘的人回头给自己的盘叠一张纸签，星系里星外多一圈,11,312,25
+0dcfc8925305826e373045f2174e6d4067575ea7,2026-11-26,naruto7,fix: 听见校园夜景画法提亮，路网与楼的轮廓看得出,2,11,8
+7d7549dfeb7f73b4642ccc22b0bc8d84c391654f,2026-11-26,naruto7,fix: 听见校园星系轨道加粗加亮，每三小时一道刻度,1,12,4
+6d9b2218a7be59147f1592814968444a870d22e1,2026-11-26,naruto7,feat: 听见校园唱片架并进「我的」，按我刻的张数排，首页入口撤掉,4,46,21
+bfebc7579344139905fce199f20966a6e06c9a9f,2026-11-26,naruto7,feat: 听见校园去掉光柱，社区原始地图改星云；数据地图四种三维画法,11,48,126
+3b957a1aa8a30d17510c89a15a04645882eb476f,2026-11-26,naruto7,fix: 听见校园放一遍就停、进楼不再自转、首页机位放低；直开数据地图不再是空的,2,1571,1550
+9fdd66df2d096e6796d83a8dab12ebd3ff38ae20,2026-11-26,naruto7,feat: 听见校园学号盖章：学号邮箱验证码登录，刻声卡上盖一枚北航小印,19,1546,987
+f71040a9bff279982771afc2b8d52b452bba7d7d,2026-11-26,naruto7,fix: 听见校园部署脚本把 albums-preset.js 拷进云函数（缺它云函数起不来）,1,98,98
+ad8f6a8fe78a18d88b21d3455e3b8aa57d65561c,2026-11-26,naruto7,docs: 听见校园 11-26 这一轮的说明与设计蓝图；按需加载与字体补字,6,57,37
+5e8df5ed6fa5ebdc4bdc6db252c34daf3fc8109b,2026-11-26,naruto7,feat: 听见校园唱片架：十六个地方的唱片套，翻、抽盘、内页点播；模型照重拍,21,315,44
+dc30af69e584c39bf818f687f16f9bff80a19b05,2026-11-26,naruto7,feat: 听见校园更像北航（展机、校门、四周路名），阴影按需重画减掉帧,9,295,123
+b099cf4717d0e954b28e030e9be768339b2d687f,2026-11-26,naruto7,feat: 听见校园年轮改星系：一学年一轨道，星尘防臃肿，两种放法两种转法,5,1633,1191
+aeb2689d2d6456ed66d548fd398b70056567aa05,2026-11-26,naruto7,feat: 听见校园地点特写：窗洞窗框窗台、入口雨篷、屋顶设备、补光与抗锯齿,2,1266,1140
+0a2dd66cc4f007b5c543481c96c5e5a64eab20ee,2026-11-26,naruto7,feat: 听见校园数据地图改三维（星云夜景曲面注满），光柱重做，配色调饱和，抱抱改共鸣,16,2467,2001
+ca7d07bf0ec4891d0442511394a03461d193f23f,2026-11-25,naruto7,feat: 听见校园合辑与共建：连着听、叠成一张、邀请别人放一段,20,928,196
+298273ed83af299698d780a94b037feca7412928,2026-11-25,naruto7,feat: 听见校园收件箱：未读红点、按类型筛、全部已读,4,32,6
+89004d0a68a5ae2c6d1ac81a030352477231ac86,2026-11-25,naruto7,feat: 听见校园数据地图五种画法，年轮按数据自适应排,17,2438,1578
+9fd6319f35e9225170cb5f5710f70f0cc6abc907,2026-11-25,naruto7,fix: 听见校园进站不卡：屏风后预编译着色器，画质分三档自动降,6,1142,1063
+4362071d7817b92c9a8983e4458e76f3f8c5dc58,2026-11-24,naruto7,fix: 听见校园上云：适配 PostgreSQL 文档插件，声音照片存数据库,5,566,46
+55b314095e27e62d681d1de8decbf4e144034399,2026-11-24,Confused-Tree,chore: 同步声景校园-final到v2.0（卡纸模型+资料页） (#30),3,93,90
+99d95d19f26f3e2e6e795df6a5bcc12031b9c458,2026-11-24,naruto7,feat: 听见校园社区：帖子楼层、话题、抱抱、接力、多机位、看板,22,6362,728
+5f91f50634eb9e2463ba6fe13e0110d363c5a64b,2026-11-24,Confused-Tree,docs: 在CdT目录索引里补声景校园-final条目 (#29),1,1,0
+fb61b7575f793628f0d81defbeb7550fca9dbbcd,2026-11-24,Confused-Tree,chore: 新增声景校园-final备份到CdT目录 (#28),74,13034,0
+bb0907eeb7bdeb8512b514b194556e15bfabd57c,2026-11-24,naruto7,chore: 听见校园加双击启动，开发端口改成 5273,3,76,59
+1f2041f6fcf83fb690595f47cb05f2a2bcba3d80,2026-11-24,naruto7,feat: 听见校园重做版：屏风、四板块、钟点配色、可提起的楼与云接口,144,12493,0
+4f0439af99213398928114e54f4f2812ef61e799,2026-11-24,naruto7,Merge pull request #27 from soft-web-buaa/feature/mvp-zhaopian-naruto7,0,0,0
+2daa2f8b3e1f7fe37c6d7a6a0da59965353c4f5d,2026-11-24,naruto7,docs: 交接说明与愿景文档更新到云优先与照片放开之后,3,59,27
+9681c95a44f8abcc6972889687786610c4c909de,2026-11-24,naruto7,docs: 决策 0006（数据放哪、照片怎么用），README、风险登记、素材来源同步,7,102,5
+d2bd242a8069f4ceb38767fd27835ac91e4268f7,2026-11-24,naruto7,feat: 回声配照片、云优先的数据层与开发用云模拟器,15,1082,101
+8fbb74db4b6220d84562140c61db5e3b35e5b7e4,2026-11-24,naruto7,Merge pull request #24 from soft-web-buaa/feature/docs-liusheng-shouwei,0,0,0
+e4acef70949559c1744edf0647ba4dee66ff3faa,2026-11-24,Confused-Tree,docs: 在CdT目录索引里补campus_v38.9条目 (#26),1,1,0
+00122d3f3ae9fb5e12cb96ba23564ba6c9b93692,2026-11-24,Confused-Tree,chore: 新增campus_v38.9声景校园项目到CdT目录 (#25),98,15475,0
+ce3228c66b08fbe9c17dd461dcade01b2c36f234,2026-11-24,naruto7,docs: 交接说明与共同记忆更新到 PR #23 之后，记入照片用途的补充,2,44,27
+51aebd5257a8a758d9b468b40a3470f4d177558e,2026-11-24,naruto7,docs: 全盛形态与未竟之业（公开版）与配图,6,86,0
+cd25c910014644b6be5796fe90ac11c605fee7a5,2026-11-24,naruto7,docs: 全盛形态与未竟之业（公开版）与配图,6,86,0
+d5a5c2a01f3d5468495125fa32ed73450594e983,2026-11-24,naruto7,Merge pull request #23 from soft-web-buaa/feature/mvp-liusheng-naruto7,0,0,0
+4ec40ddc75d9d7ce12ed6308ed5a20163d0c596f,2026-11-24,naruto7,docs: 决策 0005、素材来源，风险登记更新到首页改成留声机之后,5,93,4
+ae24f5faebc01aaed2aba397bffbbf7f4833c1f6,2026-11-24,naruto7,feat: 留声机成为首页，加回声带、盘面回声针与唱片套子,34,1301,27
+3be7f840a27b7bd7ac10ec505ae16bc9a18d21fe,2026-11-24,naruto7,Merge pull request #21 from soft-web-buaa/feature/mvp-kesheng-embed,0,0,0
+0550899457eb920bec6c027b7afc8c6f9a823bed,2026-11-24,naruto7,Merge pull request #22 from soft-web-buaa/feature/docs-guocheng-jilu,0,0,0
+3740193d764eb8ccf58e19afb0fbe241975bdf1b,2026-11-24,naruto7,docs: MVP 说明对齐落款与走查命令，写明史料的撤下办法,3,16,10
+cc25bf12eaab2bf3dfaf6cb785acf7b485914a52,2026-11-24,naruto7,chore: 浏览器走查脚本入库，npm run e2e 一键运行,7,764,1
+ed381de1ffc58c66f288fd57193c146c5addeef7,2026-11-24,naruto7,docs: 新增决策记录、风险登记、纪要模板与交接说明,9,345,2
+fb4c6709f88c5e43d9b7662c8c360aeb675c9cb8,2026-11-24,naruto7,docs: 刻声副本说明与逐字节核对脚本,2,102,0
+8c86fbb1e4e8838599f469f8884ebb3495f404b1,2026-11-24,naruto7,chore: 原样导入刻声源码，不改动任何文件,120,21023,0
+55838b79620967fafd24cb2e67548935641264c9,2026-11-24,naruto7,Merge pull request #20 from soft-web-buaa/feature/mvp-naruto7-luokuan,0,0,0
+a8674c22fcbf6bc01805d0dbc789f2aa72cabe25,2026-11-23,naruto7,feat: 身份改成落款（年级、学院、名字），三项可不填,10,233,91
+eefda5ba5d33a8e89fab508af993668bb1ee31ec,2026-11-23,naruto7,Merge pull request #19 from soft-web-buaa/feature/mvp-naruto7,0,0,0
+aef0457608e30334f3e44e833f2d0ee14a785331,2026-11-23,naruto7,feat: MVP 加社区层（入学年份、同听、回声、举报）,14,665,52
+2f2aeb6e8f94539776ceee803902bd2718482d98,2026-11-23,naruto7,Merge pull request #18 from soft-web-buaa/feature/mvp-naruto7,0,0,0
+518611fb60865ac4ce6a55654b7ae81fce32a46f,2026-11-23,naruto7,fix: 校平8段示例声音的响度,1,9,8
+028610c52acb9713f47024793855a42fad5d78a7,2026-11-23,naruto7,Merge pull request #15 from soft-web-buaa/feature/people-sh1yuhang2008-mvp,0,0,0
+6d1da6069e7f8c2e149cd966dcfd9b50ac8e6a93,2026-11-23,naruto7,feat: 新增MVP雏形（听见校园·声景地图）,44,5161,0
+fba47c29aad334656f0137138ad10792af052fe8,2026-11-23,huangtlstar,feat: 上传声景地图个人原型代码至 people 目录 (#17),0,0,0
+be4f66a3e6e50dcc56e3ad8d797cfe3fedaf4827,2026-11-23,huangtlstar,feat: 上传声景地图个人原型代码至 people 目录,85,17077,0
+b7d4cd53151bc3de6bfb1dbfbc5ed646843315e7,2026-11-23,naruto7,Merge pull request #16 from soft-web-buaa/feature/docs-pingfen-koujing,0,0,0
+72f9f33ff0b2e7dc524f469032eec74250f75054,2026-11-23,naruto7,docs: 新增评分口径与MVP验收线，同步AGENTS.md,2,200,1
+2385de7cbd0d083c0e24db0aa59db09b872ec43b,2026-11-23,Sh1yuhang2008,feat: 添加听见校园 MVP 与说明,44,6305,35
+d12126b40f80ad2c76b6364b9defb583d3e315be,2026-11-23,Confused-Tree,docs: 新增声景地图项目分析与分工方案到CdT目录 (#14),2,218,0
+3d5d4ff572b91c41202145b07244d3a3eadd7531,2026-11-22,naruto7,chore: 取消审计（main 只要走 PR，不要求 approve、不卡检查）,9,19,169
+9224155fbe3714fb67bb2d3b860f6758067e0978,2026-11-22,Confused-Tree,chore: 删除CdT目录下的提案卡 (#11),2,0,69
+d56a25f37673c617445481598226115b1ff52096,2026-11-22,Confused-Tree,docs: 新增CdT提案卡（渐隐·能力流失体验馆） (#10),2,69,0
+81df9b4275c6893ad473fa969577b44e8a0316fa,2026-11-22,naruto7,refactor: audit-gate 判定抽成可测脚本,2,102,77
+81f16da33c59911ec6cb4910d9d5be1b9d8bc7a9,2026-11-22,naruto7,Merge pull request #5 from soft-web-buaa/feature/web-ideas-cdt,0,0,0
+6bf84e0d353bf501137f8dd484fe7654dbf28a39,2026-11-22,naruto7,Merge pull request #8 from soft-web-buaa/add-people-sh1yuhang2008-20261122,0,0,0
+b92f638aef53ca4008e6f6ad936489e478da2f6f,2026-11-22,naruto7,chore: 审计闸门按位置分流（people/ 免审计，共享区需组长）,8,172,5
+6eb461944898b6762d3b4db03285468622f43330,2026-11-22,Confused-Tree,docs: 整理六人团队Web选题推荐到CdT目录,2,494,2
+7bcb593cf03f3ff99b977c6fe3e7882b3ef6b3ac,2026-11-22,Sh1yuhang2008,Merge branch 'main' of https://github.com/soft-web-buaa/team-web,0,0,0
+3ace2bf05e8957176ca2a5d86ca55b5e71f884cc,2026-11-22,naruto7,Merge pull request #4 from soft-web-buaa/feature/people-huangtailinstar,0,0,0
+256e4c79ec9672330be9ea3b5bbe96792eb6aee8,2026-11-22,naruto7,Merge pull request #3 from soft-web-buaa/feature/interface-package-fanth0m6,0,0,0
+af4db28815c8626416f5db4488be78aeb7225906,2026-11-22,huangtlstar,docs: 新增 people/huangtailinstar 个人文件,2,0,0
+c043575986a907aeb6184aa23c20a3e594403b26,2026-11-22,naruto7,Merge pull request #1 from soft-web-buaa/feature/ltn-mulu,0,0,0
+2b0e4eb4ce1b15d0cfb97b7ce6cec2384075e521,2026-11-22,naruto7,Merge pull request #2 from soft-web-buaa/feature/people-confused-tree,0,0,0
+b556d21a3b94ff93f511ea7fe7797fa63bb043b9,2026-11-22,Sh1yuhang2008,add syh branch,2,1042,0
+05537a6cfc14c8ea7592ad90e993f79ca6a1907c,2026-11-22,FANTH0M6,feat: 共享接口协议完整包,1,0,0
+14ecf9b4c795eac1be9e8d76856e1ac83703bea2,2026-11-22,Confused-Tree,chore: 新建 people/Confused-Tree 个人目录,55,2234,0
+31f1d622b1d8554a0a924ff24e9e45d41c254a91,2026-11-22,ltn5801,docs: 创建 ltn 个人目录,1,1,0
+6b99ce00bcc63c95954a16830d71215d2f25c866,2026-11-21,naruto7,docs: 个人库新增混搭创意补充与实验脚本,39,1902,1
+214239f344c24f6afbcf1613ad4247fd93bb21b7,2026-11-20,naruto7,docs: 创意长名单更新到 v2（49 点 / 12 卡，含一页风洞）,16,322,0

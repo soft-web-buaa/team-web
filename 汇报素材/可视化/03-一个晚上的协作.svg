@@ -1,0 +1,263 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+<defs>
+  <radialGradient id="bg" cx="40%" cy="40%" r="90%"><stop offset="0" stop-color="#1F1A14"/><stop offset="1" stop-color="#0A0907"/></radialGradient>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1L10,5L0,9Z" fill="#C9A24A"/></marker>
+</defs>
+<rect width="1920" height="1080" fill="url(#bg)"/>
+<text x="60.0" y="80.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="50" fill="#F2EDE3">一个晚上的协作</text>
+<text x="60.0" y="118.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="17" fill="#E9DFC8" fill-opacity=".75">2026-12-01 凌晨：拍样机时发现主楼出画，修好、补检查、上线、重拍，同时给展示组整理素材。时间取自会话记录和文件时间</text>
+<line x1="250.0" y1="158" x2="250.0" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="250.0" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">00:00</text>
+<line x1="327.6" y1="163" x2="327.6" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="405.2" y1="163" x2="405.2" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="482.9" y1="158" x2="482.9" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="482.9" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">00:15</text>
+<line x1="560.5" y1="163" x2="560.5" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="638.1" y1="163" x2="638.1" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="715.7" y1="158" x2="715.7" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="715.7" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">00:30</text>
+<line x1="793.3" y1="163" x2="793.3" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="871.0" y1="163" x2="871.0" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="948.6" y1="158" x2="948.6" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="948.6" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">00:45</text>
+<line x1="1026.2" y1="163" x2="1026.2" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1103.8" y1="163" x2="1103.8" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1181.4" y1="158" x2="1181.4" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="1181.4" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">01:00</text>
+<line x1="1259.0" y1="163" x2="1259.0" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1336.7" y1="163" x2="1336.7" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1414.3" y1="158" x2="1414.3" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="1414.3" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">01:15</text>
+<line x1="1491.9" y1="163" x2="1491.9" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1569.5" y1="163" x2="1569.5" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1647.1" y1="158" x2="1647.1" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="1647.1" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">01:30</text>
+<line x1="1724.8" y1="163" x2="1724.8" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1802.4" y1="163" x2="1802.4" y2="920" stroke="#E9DFC8" stroke-opacity="0.04"/>
+<line x1="1880.0" y1="158" x2="1880.0" y2="920" stroke="#E9DFC8" stroke-opacity="0.1"/>
+<text x="1880.0" y="152.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">01:45</text>
+<rect x="40" y="168" width="1840" height="144" rx="6" fill="#000000" fill-opacity="0.18"/>
+<rect x="40" y="168" width="4" height="144" fill="#E6BE3A"/>
+<text x="60.0" y="202.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="24" fill="#E6BE3A">组长</text>
+<text x="60.0" y="226.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">定方向、拍板</text>
+<line x1="250" y1="196" x2="1880" y2="196" stroke="#E6BE3A" stroke-opacity=".25"/>
+<rect x="40" y="318" width="1840" height="222" rx="6" fill="#ffffff" fill-opacity="0.025"/>
+<rect x="40" y="318" width="4" height="222" fill="#F2EDE3"/>
+<text x="60.0" y="352.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="24" fill="#F2EDE3">ClawsGO</text>
+<text x="60.0" y="376.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">改代码、整理材料</text>
+<line x1="250" y1="346" x2="1880" y2="346" stroke="#F2EDE3" stroke-opacity=".25"/>
+<rect x="40" y="546" width="1840" height="106" rx="6" fill="#000000" fill-opacity="0.18"/>
+<rect x="40" y="546" width="4" height="106" fill="#5FC29B"/>
+<text x="60.0" y="580.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="24" fill="#5FC29B">自动验收</text>
+<text x="60.0" y="604.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">浏览器走查，后台跑</text>
+<line x1="250" y1="574" x2="1880" y2="574" stroke="#5FC29B" stroke-opacity=".25"/>
+<rect x="40" y="658" width="1840" height="106" rx="6" fill="#ffffff" fill-opacity="0.025"/>
+<rect x="40" y="658" width="4" height="106" fill="#7FA7D6"/>
+<text x="60.0" y="692.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="24" fill="#7FA7D6">线上站</text>
+<text x="60.0" y="716.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">CloudBase</text>
+<line x1="250" y1="686" x2="1880" y2="686" stroke="#7FA7D6" stroke-opacity=".25"/>
+<rect x="40" y="770" width="1840" height="144" rx="6" fill="#000000" fill-opacity="0.18"/>
+<rect x="40" y="770" width="4" height="144" fill="#C9A24A"/>
+<text x="60.0" y="804.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="24" fill="#C9A24A">展示组的素材</text>
+<text x="60.0" y="828.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E9DFC8" fill-opacity=".6">_汇报素材/</text>
+<line x1="250" y1="798" x2="1880" y2="798" stroke="#C9A24A" stroke-opacity=".25"/>
+<path d="M467.3,334 V326 H995.1 V334" fill="none" stroke="#E2603F" stroke-opacity=".8" stroke-width="1.4"/>
+<text x="731.2" y="320.0" text-anchor="middle" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13" fill="#E2603F">一个问题走完一圈：发现 → 复现 → 修 → 加检查 → 上线 → 重拍，33 分钟</text>
+<rect x="405.2" y="679" width="46.6" height="14" rx="7" fill="#7FA7D6" fill-opacity=".85"/>
+<text x="405.2" y="712.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3">在线上拍样机（9198f9e）</text>
+<rect x="731.2" y="567" width="232.9" height="14" rx="7" fill="#E2A23F" fill-opacity=".85"/>
+<text x="731.2" y="600.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3">走查 ①：138 过 · 2 不过</text>
+<rect x="1010.7" y="567" width="232.9" height="14" rx="7" fill="#E2A23F" fill-opacity=".85"/>
+<text x="1010.7" y="600.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3">走查 ②：138 过 · 2 不过</text>
+<rect x="1259.0" y="567" width="155.2" height="14" rx="7" fill="#5FC29B" fill-opacity=".85"/>
+<text x="1259.0" y="600.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3">走查 ③：139 过 · 1 不过</text>
+<line x1="731.2" y1="346" x2="964.1" y2="346" stroke="#F2EDE3" stroke-width="5" stroke-opacity=".45" stroke-dasharray="2 4"/>
+<line x1="1010.7" y1="346" x2="1243.5" y2="346" stroke="#F2EDE3" stroke-width="5" stroke-opacity=".45" stroke-dasharray="2 4"/>
+<line x1="1693.7" y1="346" x2="1880.0" y2="346" stroke="#F2EDE3" stroke-width="5" stroke-opacity=".45" stroke-dasharray="2 4"/>
+<line x1="343.1" y1="196" x2="343.1" y2="216.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="343.1" y="212.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="352.1" y="225.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">「社区短期不动了」</text>
+<text x="352.1" y="243.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">往下走计划</text>
+<line x1="591.5" y1="196" x2="591.5" y2="216.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="591.5" y="212.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="600.5" y="225.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">拍板：先主楼</text>
+<text x="600.5" y="243.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">再做设备适配</text>
+<line x1="715.7" y1="196" x2="715.7" y2="216.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="715.7" y="212.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="724.7" y="225.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">加：素材交给展示组，</text>
+<text x="724.7" y="243.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">结合手上的工作补细节</text>
+<line x1="917.5" y1="196" x2="917.5" y2="216.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="917.5" y="212.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="926.5" y="225.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">加：帮展示组找</text>
+<text x="926.5" y="243.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">故事的中心</text>
+<line x1="1181.4" y1="196" x2="1181.4" y2="216.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="1181.4" y="212.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="1190.4" y="225.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">加：技术架构</text>
+<text x="1190.4" y="243.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">能不能做成图</text>
+<line x1="1383.2" y1="196" x2="1383.2" y2="216.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="1383.2" y="212.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="1392.2" y="225.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">补：演示 13 分钟，</text>
+<text x="1392.2" y="243.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">不用砍功能</text>
+<line x1="1460.9" y1="196" x2="1460.9" y2="264.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="1460.9" y="260.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="1469.9" y="273.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">拍板：做两张图</text>
+<text x="1469.9" y="291.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">加泳道图；答辩 12-02</text>
+<line x1="1491.9" y1="196" x2="1491.9" y2="312.0" stroke="#E6BE3A" stroke-opacity=".5"/>
+<rect x="1491.9" y="308.0" width="2.5" height="34" fill="#E6BE3A"/>
+<text x="1500.9" y="321.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">答：真录、真发帖</text>
+<text x="1500.9" y="339.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">组里能做到</text>
+<line x1="405.2" y1="346" x2="405.2" y2="366.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="405.2" y="362.0" width="2.5" height="16" fill="#F2EDE3"/>
+<text x="414.2" y="375.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">按计划拍 #15 样机</text>
+<line x1="467.3" y1="346" x2="467.3" y2="414.0" stroke="#E2603F" stroke-opacity=".5"/>
+<rect x="467.3" y="410.0" width="2.5" height="34" fill="#E2603F"/>
+<text x="476.3" y="423.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">发现：主楼群地点页</text>
+<text x="476.3" y="441.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">楼不在画面里</text>
+<line x1="529.4" y1="346" x2="529.4" y2="462.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="529.4" y="458.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="538.4" y="471.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">报告：只坏主楼一处，</text>
+<text x="538.4" y="489.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">问现在修不修</text>
+<line x1="638.1" y1="346" x2="638.1" y2="366.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="638.1" y="362.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="647.1" y="375.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">本机复现：楼提起 52，</text>
+<text x="647.1" y="393.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">镜头还对着楼脚下</text>
+<line x1="700.2" y1="346" x2="700.2" y2="414.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="700.2" y="410.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="709.2" y="423.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">改一行：按楼提起</text>
+<text x="709.2" y="441.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">后的高度取景</text>
+<line x1="731.2" y1="346" x2="731.2" y2="462.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="731.2" y="458.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="740.2" y="471.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">加一条检查；</text>
+<text x="740.2" y="489.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">趁走查在跑，读素材</text>
+<line x1="964.1" y1="346" x2="964.1" y2="366.0" stroke="#E2603F" stroke-opacity=".5"/>
+<rect x="964.1" y="362.0" width="2.5" height="34" fill="#E2603F"/>
+<text x="973.1" y="375.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">新检查不过，</text>
+<text x="973.1" y="393.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">单独复跑通过</text>
+<line x1="979.6" y1="346" x2="979.6" y2="414.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="979.6" y="410.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="988.6" y="423.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">提交 ee7b17a，</text>
+<text x="988.6" y="441.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">推 main、部署</text>
+<line x1="1010.7" y1="346" x2="1010.7" y2="462.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="1010.7" y="458.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="1019.7" y="471.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">写 07 号文件：</text>
+<text x="1019.7" y="489.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">叙事线索与技术底座</text>
+<line x1="1243.5" y1="346" x2="1243.5" y2="366.0" stroke="#E2603F" stroke-opacity=".5"/>
+<rect x="1243.5" y="362.0" width="2.5" height="34" fill="#E2603F"/>
+<text x="1252.5" y="375.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">又不过：查明是检查</text>
+<text x="1252.5" y="393.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">脚本的问题，改检查</text>
+<line x1="1414.3" y1="346" x2="1414.3" y2="366.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="1414.3" y="362.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="1423.3" y="375.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">素材按新数字</text>
+<text x="1423.3" y="393.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">更新 8 个文件</text>
+<line x1="1460.9" y1="346" x2="1460.9" y2="414.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="1460.9" y="410.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="1469.9" y="423.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">交付；给出图的</text>
+<text x="1469.9" y="441.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">方案和点评</text>
+<line x1="1693.7" y1="346" x2="1693.7" y2="366.0" stroke="#F2EDE3" stroke-opacity=".5"/>
+<rect x="1693.7" y="362.0" width="2.5" height="34" fill="#F2EDE3"/>
+<text x="1702.7" y="375.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">画图一、图二</text>
+<text x="1702.7" y="393.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">和这张图</text>
+<line x1="964.1" y1="574" x2="964.1" y2="622.0" stroke="#5FC29B" stroke-opacity=".5"/>
+<rect x="964.1" y="618.0" width="2.5" height="16" fill="#5FC29B"/>
+<text x="973.1" y="631.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">单独复跑这一条：通过</text>
+<line x1="979.6" y1="686" x2="979.6" y2="706.0" stroke="#7FA7D6" stroke-opacity=".5"/>
+<rect x="979.6" y="702.0" width="2.5" height="34" fill="#7FA7D6"/>
+<text x="988.6" y="715.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">部署 ee7b17a</text>
+<text x="988.6" y="733.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">（99 个文件）</text>
+<line x1="995.1" y1="686" x2="995.1" y2="754.0" stroke="#7FA7D6" stroke-opacity=".5"/>
+<rect x="995.1" y="750.0" width="2.5" height="34" fill="#7FA7D6"/>
+<text x="1004.1" y="763.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">线上重拍</text>
+<text x="1004.1" y="781.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">主楼两张</text>
+<line x1="451.8" y1="798" x2="451.8" y2="818.0" stroke="#C9A24A" stroke-opacity=".5"/>
+<rect x="451.8" y="814.0" width="2.5" height="34" fill="#C9A24A"/>
+<text x="460.8" y="827.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">样机-20261201/</text>
+<text x="460.8" y="845.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">24 张，页面报错 0</text>
+<line x1="995.1" y1="798" x2="995.1" y2="818.0" stroke="#C9A24A" stroke-opacity=".5"/>
+<rect x="995.1" y="814.0" width="2.5" height="34" fill="#C9A24A"/>
+<text x="1004.1" y="827.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">主楼两张换成</text>
+<text x="1004.1" y="845.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">修好后的</text>
+<line x1="1243.5" y1="798" x2="1243.5" y2="818.0" stroke="#C9A24A" stroke-opacity=".5"/>
+<rect x="1243.5" y="814.0" width="2.5" height="34" fill="#C9A24A"/>
+<text x="1252.5" y="827.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">07-叙事线索与</text>
+<text x="1252.5" y="845.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">技术底座-预处理</text>
+<line x1="1414.3" y1="798" x2="1414.3" y2="818.0" stroke="#C9A24A" stroke-opacity=".5"/>
+<rect x="1414.3" y="814.0" width="2.5" height="34" fill="#C9A24A"/>
+<text x="1423.3" y="827.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">00–05、总览、数据</text>
+<text x="1423.3" y="845.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">说明换成 12-01 的数</text>
+<line x1="1507.4" y1="798" x2="1507.4" y2="866.0" stroke="#C9A24A" stroke-opacity=".5"/>
+<rect x="1507.4" y="862.0" width="2.5" height="34" fill="#C9A24A"/>
+<text x="1516.4" y="875.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">答辩日期</text>
+<text x="1516.4" y="893.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">改成 12-02</text>
+<line x1="1771.3" y1="798" x2="1771.3" y2="818.0" stroke="#C9A24A" stroke-opacity=".5"/>
+<rect x="1771.3" y="814.0" width="2.5" height="34" fill="#C9A24A"/>
+<text x="1780.3" y="827.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#F2EDE3" fill-opacity="1">可视化/</text>
+<text x="1780.3" y="845.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="13.5" fill="#E9DFC8" fill-opacity="0.8">三张图</text>
+<path d="M343.1,188L351.1,196L343.1,204L335.1,196Z" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<path d="M591.5,188L599.5,196L591.5,204L583.5,196Z" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="715.7" cy="196" r="4.5" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="917.5" cy="196" r="4.5" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1181.4" cy="196" r="4.5" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1383.2" cy="196" r="4.5" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<path d="M1460.9,188L1468.9,196L1460.9,204L1452.9,196Z" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1491.9" cy="196" r="4.5" fill="#E6BE3A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="405.2" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="467.3" cy="346" r="6" fill="#E2603F" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="529.4" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="638.1" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="700.2" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="731.2" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="964.1" cy="346" r="6" fill="#E2603F" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="979.6" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1010.7" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1243.5" cy="346" r="6" fill="#E2603F" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1414.3" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1460.9" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1693.7" cy="346" r="4.5" fill="#F2EDE3" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="964.1" cy="574" r="4.5" fill="#5FC29B" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="979.6" cy="686" r="4.5" fill="#7FA7D6" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="995.1" cy="686" r="4.5" fill="#7FA7D6" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="451.8" cy="798" r="4.5" fill="#C9A24A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="995.1" cy="798" r="4.5" fill="#C9A24A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1243.5" cy="798" r="4.5" fill="#C9A24A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1414.3" cy="798" r="4.5" fill="#C9A24A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1507.4" cy="798" r="4.5" fill="#C9A24A" stroke="#0A0907" stroke-width="1.5"/>
+<circle cx="1771.3" cy="798" r="4.5" fill="#C9A24A" stroke="#0A0907" stroke-width="1.5"/>
+<path d="M343.1,204.0 C343.1,271.0 405.2,271.0 405.2,336.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M405.2,354.0 C405.2,516.0 405.2,516.0 405.2,676.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M451.8,694.0 C451.8,742.0 451.8,742.0 451.8,788.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M529.4,338.0 C529.4,271.0 591.5,271.0 591.5,206.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M591.5,204.0 C591.5,271.0 638.1,271.0 638.1,336.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M731.2,354.0 C731.2,460.0 731.2,460.0 731.2,564.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M964.1,566.0 C964.1,460.0 964.1,460.0 964.1,356.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M979.6,354.0 C979.6,516.0 979.6,516.0 979.6,676.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M995.1,694.0 C995.1,742.0 995.1,742.0 995.1,788.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M715.7,204.0 C715.7,271.0 731.2,271.0 731.2,336.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M917.5,204.0 C917.5,271.0 1010.7,271.0 1010.7,336.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1010.7,354.0 C1010.7,460.0 1010.7,460.0 1010.7,564.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1243.5,566.0 C1243.5,460.0 1243.5,460.0 1243.5,356.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1243.5,354.0 C1243.5,572.0 1243.5,572.0 1243.5,788.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1414.3,566.0 C1414.3,460.0 1414.3,460.0 1414.3,356.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1414.3,354.0 C1414.3,572.0 1414.3,572.0 1414.3,788.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1460.9,338.0 C1460.9,271.0 1460.9,271.0 1460.9,206.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1460.9,204.0 C1460.9,271.0 1507.4,271.0 1507.4,336.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1693.7,354.0 C1693.7,572.0 1771.3,572.0 1771.3,788.0" fill="none" stroke="#C9A24A" stroke-opacity=".55" stroke-width="1.2" marker-end="url(#ah)"/>
+<path d="M1270,54L1278,62L1270,70L1262,62Z" fill="#E6BE3A"/>
+<text x="1288.0" y="67.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="14" fill="#E9DFC8" fill-opacity=".8">拍板</text>
+<circle cx="1420" cy="62" r="4.5" fill="#F2EDE3"/>
+<text x="1438.0" y="67.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="14" fill="#E9DFC8" fill-opacity=".8">一步</text>
+<circle cx="1570" cy="62" r="6" fill="#E2603F"/>
+<text x="1588.0" y="67.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="14" fill="#E9DFC8" fill-opacity=".8">出问题</text>
+<line x1="1710" y1="62" x2="1732" y2="62" stroke="#F2EDE3" stroke-width="5" stroke-opacity=".45" stroke-dasharray="2 4"/>
+<text x="1738.0" y="67.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="14" fill="#E9DFC8" fill-opacity=".8">同时在做的事</text>
+<path d="M1260,92 H1284" stroke="#C9A24A" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="1288.0" y="97.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="14" fill="#E9DFC8" fill-opacity=".8">交接：一条泳道把事交给另一条</text>
+<text x="60.0" y="994.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="44" fill="#E6BE3A">33<tspan font-size="18" dx="6" fill="#E9DFC8">分钟</tspan></text>
+<text x="60.0" y="1024.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="15" fill="#E9DFC8" fill-opacity=".85">从发现主楼出画（00:14）到修好上线（00:47）</text>
+<text x="520.0" y="994.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="44" fill="#E6BE3A">≈40<tspan font-size="18" dx="6" fill="#E9DFC8">分钟</tspan></text>
+<text x="520.0" y="1024.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="15" fill="#E9DFC8" fill-opacity=".85">三轮走查在后台跑；同一段时间里整理了展示组的素材</text>
+<text x="980.0" y="994.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="44" fill="#E6BE3A">8<tspan font-size="18" dx="6" fill="#E9DFC8">条</tspan></text>
+<text x="980.0" y="1024.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="15" fill="#E9DFC8" fill-opacity=".85">组长的消息：3 次拍板、4 次中途加要求、1 次答复，都在当轮接住</text>
+<text x="1440.0" y="994.0" font-family="'STFangsong','华文仿宋','FangSong',serif" font-size="44" fill="#E6BE3A">2<tspan font-size="18" dx="6" fill="#E9DFC8">次</tspan></text>
+<text x="1440.0" y="1024.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="15" fill="#E9DFC8" fill-opacity=".85">新检查误报：原因在检查脚本，于是改检查，不改代码</text>
+<text x="60.0" y="1058.0" font-family="'DengXian','等线','Microsoft YaHei',sans-serif" font-size="12" fill="#E9DFC8" fill-opacity=".45">这一晚只有组长和 AI；组员的录音、照片、原型和评审见 03 号文件 §1.2 · 时间为北京时间 · 绘制：ClawsGO Science Agent</text>
+</svg>

@@ -1,0 +1,35 @@
+﻿pr,date,hash,kind,branch,title
+1,2026-11-22,c043575986,merge,soft-web-buaa/feature/ltn-mulu,Merge pull request #1 from soft-web-buaa/feature/ltn-mulu
+2,2026-11-22,2b0e4eb4ce,merge,soft-web-buaa/feature/people-confused-tree,Merge pull request #2 from soft-web-buaa/feature/people-confused-tree
+3,2026-11-22,256e4c79ec,merge,soft-web-buaa/feature/interface-package-fanth0m6,Merge pull request #3 from soft-web-buaa/feature/interface-package-fanth0m6
+4,2026-11-22,3ace2bf05e,merge,soft-web-buaa/feature/people-huangtailinstar,Merge pull request #4 from soft-web-buaa/feature/people-huangtailinstar
+5,2026-11-22,81f16da33c,merge,soft-web-buaa/feature/web-ideas-cdt,Merge pull request #5 from soft-web-buaa/feature/web-ideas-cdt
+8,2026-11-22,6bf84e0d35,merge,soft-web-buaa/add-people-sh1yuhang2008-20261122,Merge pull request #8 from soft-web-buaa/add-people-sh1yuhang2008-20261122
+10,2026-11-22,d56a25f376,squash,,docs: 新增CdT提案卡（渐隐·能力流失体验馆）
+11,2026-11-22,9224155fbe,squash,,chore: 删除CdT目录下的提案卡
+14,2026-11-23,d12126b40f,squash,,docs: 新增声景地图项目分析与分工方案到CdT目录
+15,2026-11-23,028610c52a,merge,soft-web-buaa/feature/people-sh1yuhang2008-mvp,Merge pull request #15 from soft-web-buaa/feature/people-sh1yuhang2008-mvp
+16,2026-11-23,b7d4cd5315,merge,soft-web-buaa/feature/docs-pingfen-koujing,Merge pull request #16 from soft-web-buaa/feature/docs-pingfen-koujing
+17,2026-11-23,fba47c29aa,squash,,feat: 上传声景地图个人原型代码至 people 目录
+18,2026-11-23,2f2aeb6e8f,merge,soft-web-buaa/feature/mvp-naruto7,Merge pull request #18 from soft-web-buaa/feature/mvp-naruto7
+19,2026-11-23,eefda5ba5d,merge,soft-web-buaa/feature/mvp-naruto7,Merge pull request #19 from soft-web-buaa/feature/mvp-naruto7
+20,2026-11-24,55838b7962,merge,soft-web-buaa/feature/mvp-naruto7-luokuan,Merge pull request #20 from soft-web-buaa/feature/mvp-naruto7-luokuan
+21,2026-11-24,3be7f840a2,merge,soft-web-buaa/feature/mvp-kesheng-embed,Merge pull request #21 from soft-web-buaa/feature/mvp-kesheng-embed
+22,2026-11-24,0550899457,merge,soft-web-buaa/feature/docs-guocheng-jilu,Merge pull request #22 from soft-web-buaa/feature/docs-guocheng-jilu
+23,2026-11-24,d5a5c2a01f,merge,soft-web-buaa/feature/mvp-liusheng-naruto7,Merge pull request #23 from soft-web-buaa/feature/mvp-liusheng-naruto7
+24,2026-11-24,8fbb74db4b,merge,soft-web-buaa/feature/docs-liusheng-shouwei,Merge pull request #24 from soft-web-buaa/feature/docs-liusheng-shouwei
+25,2026-11-24,00122d3f3a,squash,,chore: 新增campus_v38.9声景校园项目到CdT目录
+26,2026-11-24,e4acef7094,squash,,docs: 在CdT目录索引里补campus_v38.9条目
+27,2026-11-24,4f0439af99,merge,soft-web-buaa/feature/mvp-zhaopian-naruto7,Merge pull request #27 from soft-web-buaa/feature/mvp-zhaopian-naruto7
+28,2026-11-24,fb61b7575f,squash,,chore: 新增声景校园-final备份到CdT目录
+29,2026-11-24,5f91f50634,squash,,docs: 在CdT目录索引里补声景校园-final条目
+30,2026-11-24,55b314095e,squash,,chore: 同步声景校园-final到v2.0（卡纸模型+资料页）
+31,2026-11-27,1620014abc,merge,soft-web-buaa/docs/tex-sources,Merge pull request #31 from soft-web-buaa/docs/tex-sources
+32,2026-11-27,c91c431045,merge,soft-web-buaa/feature/people-sh1yuhang2008-sounds,Merge pull request #32 from soft-web-buaa/feature/people-sh1yuhang2008-sounds
+33,2026-11-27,dc6d7ba3eb,merge,soft-web-buaa/feature/tingjian-yiwan-naruto7,Merge pull request #33 from soft-web-buaa/feature/tingjian-yiwan-naruto7
+34,2026-11-27,b4d4e8c2a8,merge,soft-web-buaa/feature/tingjian-shangchuan-naruto7,Merge pull request #34 from soft-web-buaa/feature/tingjian-shangchuan-naruto7
+35,2026-11-28,eee1dd1293,squash,,docs: 新增AIfeedback目录并放入四份评审报告
+36,2026-11-28,d51070b2d3,squash,,chore: 添加校园声景采集的声音和照片
+37,2026-11-28,3fee257afc,merge,soft-web-buaa/feature/tingjian-yiwan-zimu-naruto7,Merge pull request #37 from soft-web-buaa/feature/tingjian-yiwan-zimu-naruto7
+38,2026-11-28,f41a57897d,merge,soft-web-buaa/feature/tingjian-yiwan-zimu-naruto7,Merge pull request #38 from soft-web-buaa/feature/tingjian-yiwan-zimu-naruto7
+39,2026-11-29,f245565b0f,merge,soft-web-buaa/feature/qqmail-yanzheng-naruto7,Merge pull request #39 from soft-web-buaa/feature/qqmail-yanzheng-naruto7
