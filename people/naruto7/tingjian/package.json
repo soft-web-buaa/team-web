@@ -12,6 +12,7 @@
     "font": "python scripts/subset-font.py",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:api": "node scripts/check-api.mjs",
+    "check:chladni": "node scripts/check-chladni.mjs",
     "e2e": "node scripts/e2e.mjs",
     "deploy:cloudbase": "node scripts/deploy-cloudbase.mjs"
   },
