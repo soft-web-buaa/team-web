@@ -353,8 +353,9 @@ function stepShutter(now, dt) {
   const show = S.mode === 'home' && revealed && !shot && now - riseT0 > 2600;
   const phone = canvas.clientWidth <= 760;
   // 手机：盘面小，钮放大到 3.2 倍（屏幕上约 38 像素）；往里挪到 690，放大了也不压到刻纹带（RIN 775）
-  sh.setPsi(canvas.clientWidth >= 1200 ? SHUTTER_PSI.wide : SHUTTER_PSI.narrow, phone ? 690 : 712);
-  sh.setSize(phone ? 3.2 : 1);
+  // 桌面 1.5 倍（11-30 组长：桌面钮再大点；1440 宽屏幕上约 42 像素），挪到 698，座沿（23.5 × 1.5 = 35）不出盘心标签（LABEL_R 735）
+  sh.setPsi(canvas.clientWidth >= 1200 ? SHUTTER_PSI.wide : SHUTTER_PSI.narrow, phone ? 690 : 698);
+  sh.setSize(phone ? 3.2 : 1.5);
   let cue = false;
   if (show && cueAt && now >= cueAt) { cue = true; cueAt = 0; }
   else if (show && now - lastInput > 15000 && now - lastCue > 16000 && idleCues < 3) { cue = true; idleCues++; }
@@ -1658,7 +1659,7 @@ export async function init(canvasNode, labelsNode, campus) {
     // 走查量构件：地点楼里标了 userData.part 的部件，数个数、数朝上的面有几层高度（台阶）、量外接盒（米）、投到屏幕上的外接框
     part: (pid, name) => partOf(pid, name), partScreen: (pid, name) => partScreen(pid, name), get cam() { const p = poseNow(); return { az: p.az, polar: p.polar, d: p.d }; },
     get splat() { return splatState(); },
-    field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), routes: () => S.routes || null, inlay: () => ({ n: G.inlay.count, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
+    field: () => (G.field.ok ? G.field.probe() : null), tap: (x, z) => fieldTap(x, z), fieldGain: (g) => { FIELD.gain.value = g; }, dome: () => G.dome.shells(), routes: () => S.routes || null, inlay: () => ({ n: G.inlay.count, ms: G.inlay.ms, bloom: G.inlay.bloom.visible ? [G.inlay.bloom.position.x, G.inlay.bloom.position.z] : null }), pulse: (a = 1) => G.dome.pulse(a),
     // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
     get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get swapT() { return sw ? performance.now() - sw.t0 : null; }, pickDial: (h) => cb.dial && cb.dial(h), get spatial() { return audio.spatialState(); }, cutTest: (sec = 6) => cutTest(sec), get lathe() { return G.lathe.count; }, get tip() { const c = G.contact.position; return [Math.round(c.x), Math.round(c.z)]; }, get split() { return !!(G.renderPass && G.renderPass.split); }, get plate() { return plateH; },
     rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },

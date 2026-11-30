@@ -5,6 +5,8 @@
 //   每条录音是藤上一片贝叶，摆在它录下的钟点上——钟点跟着盘沿转（scene.js 的 dial），所以盘沿一拨、整点一换盘，叶子顺着藤滑过去。
 //   叶的长短是录音的时长（6–10 秒 → 20–34 米），没有录音的钟点（夜里两点到五点、十点）只剩光藤。
 // · 卷草：藤每 10° 一个外凸的弯上抽一根须，往外卷成涡，长短按那一处到弦纹还剩多少地方（西北、东南两块月牙最宽）。
+// · 填满（11-30 组长：只围了一圈，要填得更充分；缠枝铺满、团花主纹、碎贝铺地三种预览里挑了缠枝铺满）：须上再分枝、空处起小须、
+//   剩下的小缝补小贝珠，铺满校园到连珠之间那条带；藤外让出录音贝叶滑过的一道，快门的座四周留空。
 // · 正在放的那一条：那片叶开成一朵宝相花，琥珀色（示波黄）。
 // · 叶形跟季节：春海棠瓣、夏卷草叶、秋银杏（刻声封套上那一片）、冬霜花。
 // 材质是 three.js 的 MeshPhysicalMaterial 薄膜干涉（iridescence，Belcour–Barla 模型）：贝片的颜色是光在珍珠层里两面反射叠出来的，
@@ -16,6 +18,10 @@ const TAU = Math.PI * 2;
 const RV_MAX = 636, RV_OFF = 26, RING = 670, BEADS = 663, ROOM = 656, NP = 720;
 const LEAF_D = 'M50 100 L48.5 74 C28 69 5 49 3 22 C14 13 29 10 41 16 C45 18 48 21 50 25 C52 21 55 18 59 16 C71 10 86 13 97 22 C95 49 72 69 51.5 74 L50 100 Z';
 const SEASON_CELL = { 春: 0, 夏: 1, 秋: 2, 冬: 3 };
+// 藤外 LANE 米是录音贝叶滑过的那一道（叶长最多 34 米），填满那一层不往里铺，叶子才认得出来
+const LANE = 34;
+// 快门的座（stage.js stepShutter）：手机东南 155°、690 米、座半径 23.5 × 3.2；宽屏正东 90°、698 米、23.5 × 1.5。四周留空，钮才显眼
+const KEEP = [[155, 690, 83], [90, 698, 41]].map(([deg, r, kr]) => [Math.sin((deg / 180) * Math.PI) * r, -Math.cos((deg / 180) * Math.PI) * r, kr]);
 const WIDTH = [0.62, 0.5, 0.95, 0.95];   // 叶宽 / 叶长，按格子
 
 /** 校园（校界 + 各区地块）在每个方位上伸到多远（米）：720 个方位，先膨胀 2°、再平滑 3°。 */
@@ -63,16 +69,38 @@ export function buildInlay({ scene, campus, LABEL_R }) {
   const P = (psi, r) => [Math.sin(psi) * r, -Math.cos(psi) * r];
   const R = rnd(20261129);
   const PEARL = '#F4F2EC', CUT = 'rgba(52,56,70,0.85)';
+  const gray = (th) => { const v = Math.round(th * 255); return `rgb(${v},${v},${v})`; };
   const both = (fn) => { g.save(); g.translate(N / 2, N / 2); g.scale(k, k); gt.save(); gt.translate(NT / 2, NT / 2); gt.scale(kt, kt); fn(); g.restore(); gt.restore(); };
-  /** 一笔贝片：pts 一串点，w 起止宽（米），th 膜厚（0–1）。片与片接缝处一道刻线。 */
-  const strand = (pts, w0, w1, th) => {
-    for (let i = 1; i < pts.length; i++) {
-      const t = i / (pts.length - 1), w = w0 + (w1 - w0) * t;
-      for (const [ctx, col, lw] of [[g, PEARL, w], [gt, `rgb(${Math.round(th * 255)},${Math.round(th * 255)},${Math.round(th * 255)})`, w + 0.6]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); ctx.stroke();
+  // 嵌过的地方记在一张 1.5 米一格的格子里：填满那一层往空处铺，碰到别的纹样就收住
+  const CELL = 1.5, GN = Math.ceil((2 * LABEL_R) / CELL) + 1, occ = new Uint8Array(GN * GN);
+  const grid = (x, y, r, set) => {
+    const ci = (x + LABEL_R) / CELL, cj = (y + LABEL_R) / CELL, n = Math.ceil(r / CELL), rr = (r / CELL + 0.5) ** 2;
+    for (let j = Math.floor(cj) - n; j <= Math.floor(cj) + n; j++) for (let i = Math.floor(ci) - n; i <= Math.floor(ci) + n; i++) {
+      if (i < 0 || j < 0 || i >= GN || j >= GN || (i + 0.5 - ci) ** 2 + (j + 0.5 - cj) ** 2 > rr) continue;
+      if (set) occ[j * GN + i] = 1; else if (occ[j * GN + i]) return false;
+    }
+    return true;
+  };
+  const mark = (x, y, r) => grid(x, y, r, true), vacant = (x, y, r) => grid(x, y, r, false);
+  const kept = (x, y, pad = 0) => KEEP.some(([kx, ky, kr]) => Math.hypot(x - kx, y - ky) < kr + pad);
+  /** 能铺纹样的地方：藤外让出录音贝叶那一道（LANE）以后、弦纹以内，避开快门的座 */
+  const inFill = (x, y, pad = 0) => { const rr = Math.hypot(x, y); return rr < ROOM - pad && rr > vineR(Math.atan2(x, -y)) + LANE + pad && !kept(x, y, pad); };
+  /** 一笔贝片：pts 一串点，w 起止宽（米），th 膜厚（0–1）。step 段并成一笔画（填满以后笔数多）。 */
+  const strand = (pts, w0, w1, th, step = 1) => {
+    for (let i0 = 0; i0 < pts.length - 1; i0 += step) {
+      const i1 = Math.min(pts.length - 1, i0 + step), w = w0 + (w1 - w0) * (i1 / (pts.length - 1));
+      for (const [ctx, col, lw] of [[g, PEARL, w], [gt, gray(th), w + 0.6]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(...pts[i0]); for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(...pts[i]); ctx.stroke();
       }
     }
+    const wm = Math.max(w0, w1) / 2 + 0.8;
+    for (const [x, y] of pts) mark(x, y, wm);
+  };
+  const dot = (x, y, r) => {
+    const th = 0.25 + 0.6 * R();
+    for (const [ctx, col, rr] of [[g, PEARL, r], [gt, gray(th), r + 0.5]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill(); }
+    mark(x, y, r + 1);
   };
   /** 毛雕：贝片上的细刻线（深色，0.35 米）。 */
   const engrave = (pts, w = 0.35) => { g.strokeStyle = CUT; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); };
@@ -85,7 +113,63 @@ export function buildInlay({ scene, campus, LABEL_R }) {
       ctx.bezierCurveTo(...Q(L * 0.75, -W * 0.5), ...Q(L * 0.3, -W * 0.62), ...Q(0, 0)); ctx.fill();
     }
     engrave([Q(L * 0.08, 0), Q(L * 0.86, 0)], 0.3);
+    mark(...Q(L * 0.3, 0), W * 0.4); mark(...Q(L * 0.62, 0), W * 0.4); mark(...Q(L * 0.88, 0), W * 0.2);
   };
+  // —— 填满：缠枝铺满。只铺在 inFill 里，嵌过的地方让开 ——
+  const anchors = [];
+  const stemAt = (pts, i) => ({ x: pts[i][0], y: pts[i][1], h: Math.atan2(pts[i][0] - pts[i - 1][0], -(pts[i][1] - pts[i - 1][1])), fail: 0 });
+  /** 从 (x, y) 朝 head 抽一根须，长 L，末梢往 dirn 那边卷（和 curl 同一条曲率）；碰到别的纹样、出了能铺的地方就停 */
+  const trace = (x, y, head, L, dirn, w) => {
+    const pts = [[x, y]], n = Math.max(8, Math.round(L / 1.5)), ds = L / n;
+    let h = head, px = x, py = y;
+    for (let i = 1; i <= n; i++) {
+      h += dirn * ds * (0.004 + Math.pow(i / n, 2.2) * (16 / L));
+      px += Math.sin(h) * ds; py += -Math.cos(h) * ds;
+      if (!inFill(px, py, w / 2 + 0.6) || (i * ds > 7 && !vacant(px, py, w / 2 + 1.2))) break;   // 头 7 米贴着母枝，不查
+      pts.push([px, py]);
+    }
+    return { pts, len: (pts.length - 1) * ds };
+  };
+  /** 一根须连叶子（叶子一左一右，地方够才长）；走不到一半长就不要 */
+  const scroll = (x, y, head, L, dirn, w0, leafK) => {
+    const { pts, len } = trace(x, y, head, L, dirn, w0);
+    if (len < L * 0.55 || pts.length < 8) return false;
+    strand(pts, w0, 0.5, 0.25 + 0.6 * R(), 4);
+    (leafK > 0.9 ? [0.28, 0.5, 0.72] : [0.38, 0.66]).forEach((t, q) => {
+      const i = Math.floor(t * (pts.length - 1)); if (i < 1) return;
+      const [x1, y1] = pts[i], [x0, y0] = pts[i - 1], side = (q % 2 ? 1 : -1) * dirn, ang = Math.atan2(y1 - y0, x1 - x0) - side * 0.9;
+      const LL = (len * 0.16 + 3) * leafK, WW = (len * 0.07 + 1.6) * leafK, X = (f) => [x1 + Math.cos(ang) * LL * f, y1 + Math.sin(ang) * LL * f];
+      if (inFill(...X(0.6), WW * 0.4) && vacant(...X(0.75), WW * 0.25) && vacant(...X(0.95), 0.4)) almond(x1, y1, ang, LL, WW, 0.2 + 0.7 * R());
+    });
+    for (let i = 3; i < pts.length * 0.8; i += 4) anchors.push(stemAt(pts, i));
+    return true;
+  };
+  /** 从已有的须上分枝：一轮一个长度，从长到短，每个分枝点失败三次就不再用 */
+  const branch = (sizes, w0, leafK) => {
+    for (const S0 of sizes) {
+      for (let k = anchors.length - 1; k > 0; k--) { const j = Math.floor(R() * (k + 1)); [anchors[k], anchors[j]] = [anchors[j], anchors[k]]; }
+      for (const a of anchors.slice()) {
+        if (a.fail > 2) continue;
+        const side = R() < 0.5 ? 1 : -1, L = S0 * (0.8 + 0.4 * R());
+        if (!scroll(a.x, a.y, a.h + side * (0.55 + 0.5 * R()), L, R() < 0.6 ? -side : side, Math.min(w0, 0.9 + L / 60), leafK)) a.fail++;
+      }
+    }
+  };
+  /** 分枝够不着的空处：自己起一根小须 */
+  const seeds = (L0, step, leafK) => {
+    for (let psi = 0; psi < TAU; psi += step / 620) for (let r = vineR(psi) + LANE + 3; r < ROOM - 2; r += step) {
+      const x = Math.sin(psi) * r, y = -Math.cos(psi) * r;
+      if (vacant(x, y, step * 0.5) && inFill(x, y, 2)) scroll(x, y, psi + (R() - 0.5) * 2.4, L0 * (0.8 + 0.4 * R()), R() < 0.5 ? 1 : -1, 1.4, leafK);
+    }
+  };
+  /** 最后剩下的小缝：一颗颗小贝珠 */
+  const specks = (step) => {
+    for (let psi = 0; psi < TAU; psi += step / 620) for (let r = vineR(psi) + LANE + 1; r < ROOM - 1; r += step) {
+      const x = Math.sin(psi) * r, y = -Math.cos(psi) * r;
+      if (vacant(x, y, 1.6) && inFill(x, y, 1.2)) dot(x, y, 0.85);
+    }
+  };
+  const t0 = performance.now();
   both(() => {
     // 藤：每 15° 一片贝（膜厚各不同），接缝刻一道
     const seg = 15 * (TAU / 360);
@@ -110,11 +194,12 @@ export function buildInlay({ scene, campus, LABEL_R }) {
         pts.push([px, py]);
       }
       strand(pts, w0, 0.5, 0.25 + 0.6 * R());
+      for (let i = 3; i < pts.length * 0.8; i += 4) anchors.push(stemAt(pts, i));
       // 须上的小叶：外侧两三片
       for (const t of depth ? [0.32, 0.58] : [0.45]) {
         const i = Math.floor(t * (pts.length - 1)); if (i < 1) continue;
-        const [x1, y1] = pts[i], [x0, y0] = pts[i - 1], ang = Math.atan2(y1 - y0, x1 - x0) - dirn * 0.9;
-        almond(x1, y1, ang, L * 0.16 + 3, L * 0.07 + 1.6, 0.2 + 0.7 * R());
+        const [x1, y1] = pts[i], [x0, y0] = pts[i - 1], ang = Math.atan2(y1 - y0, x1 - x0) - dirn * 0.9, LL = L * 0.16 + 3;
+        almond(x1, y1, ang, LL, L * 0.07 + 1.6, 0.2 + 0.7 * R());
       }
       if (depth && L > 70) { const i = Math.floor(0.4 * (pts.length - 1)), [x1, y1] = pts[i], [x0, y0] = pts[Math.max(0, i - 1)]; curl(x1, y1, Math.atan2(x1 - x0, -(y1 - y0)) + dirn * 0.8, L * 0.5, -dirn, w0 * 0.7, 0); }
     };
@@ -124,14 +209,27 @@ export function buildInlay({ scene, campus, LABEL_R }) {
       const L = Math.min(170, room * 0.95), [x, y] = P(a, r0), dirn = j % 2 ? 1 : -1;
       curl(x, y, a + dirn * 0.5, L, dirn, 2.2, 1);
     }
-    // 连珠一圈、弦纹一道
+    // 填满：须上分枝从长到短，分不到的空处起小须，再分一轮细枝、起一轮更小的须，最后的缝补贝珠
+    branch([150, 110, 80, 56, 40, 28], 2.2, 1); seeds(40, 14, 1); branch([28, 20, 14], 1.6, 1); seeds(16, 7, 0.8); specks(3.2);
+    // 连珠一圈、弦纹一道。西北角校界伸出弦纹（309° 伸到 692 米），连珠和弦纹在那里断开，断口各收一颗大一点的珠：镜缘让开校园，不从地块底下穿过去
+    const freeAt = (psi, r) => at(prof, psi) < r - 3;
     const nb = Math.round((TAU * BEADS) / 5.2);
     for (let i = 0; i < nb; i++) {
       const [x, y] = P((i / nb) * TAU, BEADS), th = 0.3 + 0.5 * R();
+      if (!freeAt((i / nb) * TAU, BEADS)) continue;
       g.fillStyle = PEARL; g.beginPath(); g.arc(x, y, 1.05, 0, TAU); g.fill();
       gt.fillStyle = `rgb(${Math.round(th * 255)},${Math.round(th * 255)},${Math.round(th * 255)})`; gt.beginPath(); gt.arc(x, y, 1.6, 0, TAU); gt.fill();
     }
-    for (const [ctx, col, w] of [[g, PEARL, 1.5], [gt, '#9a9a9a', 2.2]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, RING, 0, TAU); ctx.stroke(); }
+    const arcRun = (a0, a1) => {
+      for (const [ctx, col, w] of [[g, PEARL, 1.5], [gt, '#9a9a9a', 2.2]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, RING, a0 - Math.PI / 2, a1 - Math.PI / 2); ctx.stroke(); }
+    };
+    const NS = 2880, ok = Array.from({ length: NS }, (_, i) => freeAt((i / NS) * TAU, RING)), s0 = ok.indexOf(false);
+    if (s0 < 0) arcRun(0, TAU);
+    else for (let k = 1, run = null; k <= NS; k++) {
+      const i = (s0 + k) % NS;
+      if (ok[i] && run == null) run = s0 + k;
+      if (!ok[i] && run != null) { const a0 = (run / NS) * TAU, a1 = ((s0 + k - 1) / NS) * TAU; arcRun(a0, a1); dot(...P(a0, RING), 1.9); dot(...P(a1, RING), 1.9); run = null; }
+    }
   });
   // 珍珠层的生长纹：膜厚上叠一层细条纹（沿一个斜向），片里的颜色才是一缕一缕的
   {
@@ -143,6 +241,7 @@ export function buildInlay({ scene, campus, LABEL_R }) {
     }
     gt.putImageData(img, 0, 0);
   }
+  const ms = Math.round(performance.now() - t0);   // 画这一层花了多久（走查看，填满不能拖慢开场）
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const thick = new THREE.CanvasTexture(ct);
@@ -291,5 +390,5 @@ export function buildInlay({ scene, campus, LABEL_R }) {
       bloomMat.emissiveIntensity = 0.25 + 1.1 * night;
     }
   }
-  return { update, ring: ringMesh, leaves, bloom, get count() { return items.length; } };
+  return { update, ring: ringMesh, leaves, bloom, get count() { return items.length; }, ms };
 }
