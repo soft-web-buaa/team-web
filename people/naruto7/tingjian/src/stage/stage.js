@@ -84,6 +84,9 @@ function heroPose(pid, az = null) {
   const z = G.zoneObj.get(h.zone);
   const wp = new THREE.Vector3();
   h.pivot.getWorldPosition(wp);
+  // 按楼最后停的高度取景，不按此刻的高度：直接打开地点页时，开场那段镜头不每帧重算，楼还没提起来就把目标定死了，
+  // 楼提上去 52 米，镜头还对着楼脚下（12-01 主楼群样机：一片虚掉的草地，楼不在画面里）
+  wp.y += (S.mode === 'place' && S.place === pid ? LIFT(h) : 0) - h.lift;
   // 专属机位（主楼：对着东面门廊）。偏移跟着枢轴走，楼被提起来时镜头一起升
   if (h.focus) { const f = h.focus; return { t: V(wp.x + f.dx, wp.y + f.y, wp.z + f.dz), d: Math.max(120, fitDist(f.r)), polar: f.polar, az: f.az }; }
   const r = Math.max(h.size.x, h.size.z) * 0.62 + h.size.y * 0.8 + 14;   // 楼连同台座占画面一大半（2026-11-26 拉近：细节要看得见）

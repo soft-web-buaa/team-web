@@ -225,6 +225,24 @@ console.log('— 2a. 主楼门廊');
   t('进主楼的机位从东面看门廊（偏南一点看得出进深）', cam && cam.az > Math.PI / 2 - 0.65 && cam.az < Math.PI / 2 - 0.15);
   t('门廊在画面里够大、没被纸挡住', box && box.x1 - box.x0 >= vw.paper * 0.22 && box.x0 >= 0 && box.x1 <= vw.paper && box.y0 >= 0 && box.y1 <= 900);
 }
+// 直接打开主楼地点页：开场那段镜头不每帧重算，原来按楼还没提起来的高度取景，楼提上去以后镜头对着楼脚下（12-01 样机）
+{
+  const K = await browser.createBrowserContext();
+  const q = await K.newPage();
+  q.setDefaultTimeout(150000);
+  try {
+    await q.setViewport({ width: 1440, height: 900 });
+    await q.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); } catch { /* */ } });
+    await q.bringToFront();
+    await q.goto(base + '?h=10#/place/XY02', { waitUntil: 'load' });
+    await until(q, () => window.__stage && window.__stage.frames > 2 && window.__stage.revealed && window.__stage.heroLift('XY02') > 50 && !window.__stage.flying, null, 150000);
+    await sleep(800);
+    const b = await q.evaluate(() => window.__stage.partScreen('XY02', 'portico'));
+    const pl = await q.evaluate(() => { const pp = document.querySelector('.paper'); return pp ? pp.getBoundingClientRect().left : innerWidth; });
+    t(`直接打开主楼地点页：门廊在画面里（${b ? [b.x0, b.y0, b.x1, b.y1].map(Math.round).join(',') : '量不到'}）`, !!b && b.x0 >= 0 && b.x1 <= pl && b.y0 >= 0 && b.y1 <= 900 && b.x1 - b.x0 >= pl * 0.22);
+  } catch (e) { t(`直接打开主楼地点页：没跑完（${String(e.message).slice(0, 60)}）`, false); }
+  await K.close();
+}
 
 // —— 2b. 那一晚：一个人一晚连录的几处，跟着走，舞台上一处一张字幕卡 ——
 console.log('— 2b. 那一晚');
