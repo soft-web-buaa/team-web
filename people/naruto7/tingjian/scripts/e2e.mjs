@@ -10,6 +10,8 @@ const NP = JSON.parse(fs.readFileSync('public/data/campus-xy.json', 'utf8')).pla
 
 const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((p) => fs.existsSync(p));
 process.env.KS_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tj-e2e-'));
+// 走查不寄真信：清掉发件箱配置，本机登记就走终端打码、接口把码带回来（页面自己填上）
+for (const k of ['KS_SMTP_HOST', 'KS_SMTP_USER', 'KS_SMTP_PASS']) delete process.env[k];
 process.env.KS_ADMIN_TOKEN = 'e2e-' + Math.random().toString(36).slice(2);   // 走查自己的审核口令：只用来种「那一晚」的采集录音
 await build({ logLevel: 'error' });
 const server = await preview({ preview: { port: 5198, host: '127.0.0.1' }, logLevel: 'error' });
@@ -21,6 +23,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 let pass = 0, fail = 0;
 const problems = [];
 let deleted = null;
+let allow = null;   // 这一段预期会有的接口报错（错码 400、一分钟内重寄 429、章过期 401）：按「报错文字 + 网址」匹配，不算问题
 const t = (name, cond) => { if (cond) { pass++; console.log('通过  ', name); } else { fail++; console.log('不通过', name); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -30,7 +33,7 @@ async function open(ctx, url, { screen = false, w = 1440, h = 900 } = {}) {
   page.setDefaultNavigationTimeout(90000);
   await page.setViewport({ width: w, height: h });
   // 走查自己在真删之后去取那张的声音，预期就是 404：这一条不算问题
-  page.on('console', (m) => { const u = m.location().url || ''; if (m.type() === 'error' && !/favicon/.test(u) && !(deleted && u.includes(deleted))) problems.push(`[console] ${m.text()} ${m.location().url || ''}`); });
+  page.on('console', (m) => { const u = m.location().url || ''; if (m.type() === 'error' && !/favicon/.test(u) && !(deleted && u.includes(deleted)) && !(allow && allow.test(`${m.text()} ${u}`))) problems.push(`[console] ${m.text()} ${m.location().url || ''}`); });
   page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`));
   page.on('requestfailed', (r) => { if (!/favicon/.test(r.url())) problems.push(`[requestfailed] ${r.url()}`); });
   if (!screen) await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); } catch { /* */ } });
@@ -531,17 +534,34 @@ t('A 的「共建」：列着我建的那张', (await text(p, '.paper .shelf')).
 
 // —— 7c. 学号盖章 ——
 console.log('— 7c. 学号盖章');
-await p.evaluate(() => [...document.querySelectorAll('.paper [role=tab]')].find((b) => b.textContent.includes('刻声卡')).click());
-await until(p, () => document.querySelector('.slip .slot') && !document.querySelector('.slip .slot').disabled, null, 15000);
+// 入口在顶栏：停在「我的」别的页签上点顶栏的章，切到刻声卡、盖章处自己打开
+await until(p, () => !!document.querySelector('.top .seal-chip'), null, 15000);
+t('顶栏有盖章的入口', (await text(p, '.top .seal-chip')).includes('盖章'));
+await p.click('.top .seal-chip');
+await until(p, () => !!document.querySelector('.stamp .sid input'), null, 15000);
+t('点顶栏的章：到「我的 · 刻声卡」，盖章处已经打开', (await p.evaluate(() => location.hash)).includes('card=') && (await text(p, '.paper [role=tab][aria-selected=true]')).includes('刻声卡'));
 t('刻声卡：卡上有盖章处，没有弹窗', !!(await p.$('.slip .slot')) && !(await p.$('[role=dialog].login')));
-await p.click('.slip .slot');
 await p.type('.stamp .sid input', '21371234');
 await p.click('.stamp button[type=submit]');
 await until(p, () => (document.querySelector('.stamp .code') || {}).value?.length === 6, null, 15000);
-t('寄验证码：写着寄到打了码的北航邮箱', (await text(p, '.stamp')).includes('21****34@buaa.edu.cn'));
+t('寄验证码：写着寄到打了码的北航邮箱，重寄在倒计时', (await text(p, '.stamp')).includes('21****34@buaa.edu.cn') && /\d+ 秒后可以重寄/.test(await text(p, '.stamp .resend')));
+allow = /status of (400|429)\b.*\/api\/auth\//;
+const codeA = await p.$eval('.stamp .code', (el) => el.value);
+const typeCode = async (pg, c) => { await pg.$eval('.stamp .code', (el) => { el.value = ''; el.dispatchEvent(new Event('input')); }); await pg.type('.stamp .code', c); };
+await typeCode(p, codeA === '000000' ? '111111' : '000000');
+await until(p, () => /验证码不对/.test((document.querySelector('.stamp .err') || {}).textContent || ''), null, 15000);
+t('填错码：说还能再试几次，码选中了好重填', /还能再试 4 次/.test(await text(p, '.stamp .err')) && (await p.$eval('.stamp .code', (el) => el.selectionStart === 0 && el.selectionEnd === 6)));
+await p.evaluate(() => [...document.querySelectorAll('.stamp button')].find((b) => b.textContent.includes('换个学号')).click());
+await until(p, () => !!document.querySelector('.stamp .sid input'), null, 15000);
 await p.click('.stamp button[type=submit]');
+await until(p, () => !!document.querySelector('.stamp .code'), null, 15000);
+t('一分钟内再寄：不报错，直接去填上一封的码', (await text(p, '.stamp')).includes('一分钟内已经寄过') && !(await text(p, '.stamp .err')));
+await sleep(300);
+allow = null;
+await typeCode(p, codeA);
 await until(p, () => !!document.querySelector('.slip .mark'), null, 15000);
 t('盖章：卡上出现「北航」小印，学号打了码', (await text(p, '.slip')).includes('21****34') && !!(await p.$('.paper .kicker .seal-mark')));
+t('盖章：顶栏的章换成小印和打码的学号', (await text(p, '.top .seal-chip')).includes('21****34') && !!(await p.$('.top .seal-chip .seal-mark')));
 const tokA = await p.evaluate(() => JSON.parse(localStorage.getItem('tj-seal-v1')).token);
 t('盖章：之后的请求带令牌', (await p.evaluate(async (tk) => (await fetch('/api/auth/me', { headers: { authorization: `Bearer ${tk}` } })).status, tokA)) === 200);
 await p.screenshot({ path: path.join(out, 'mine-card.png') });
@@ -563,11 +583,25 @@ await until(s3, () => (document.querySelector('.paper .shelf') || {}).textConten
 t('另一台设备用同一个学号盖章：A 建的合辑认得回来', (await text(s3, '.paper .shelf')).includes('走查用的合辑'));
 await s3.evaluate(() => [...document.querySelectorAll('.paper [role=tab]')].find((b) => b.textContent.includes('刻声卡')).click());
 await sleep(300);
+const tok3 = await s3.evaluate(() => JSON.parse(localStorage.getItem('tj-seal-v1')).token);
 const outBtn = () => s3.evaluate(() => [...document.querySelectorAll('.paper .btn')].find((b) => b.textContent.includes('退出这台设备')).click());
 await Promise.all([s3.waitForNavigation({ waitUntil: 'load', timeout: 60000 }), (async () => { await outBtn(); await sleep(150); await outBtn(); })()]);
 // 退出会重载页面，纸页回到默认页签：切回刻声卡再等盖章处出来
 await until(s3, () => { const t = [...document.querySelectorAll('.paper [role=tab]')].find((b) => b.textContent.includes('刻声卡')); if (t && t.getAttribute('aria-selected') !== 'true') t.click(); return !!document.querySelector('.slip .slot'); }, null, 30000).catch(() => {});
 t('退出这台设备：卡上回到盖章处，A 那台不受影响', !!(await s3.$('.slip .slot')) && (await p.evaluate(async (tk) => (await fetch('/api/auth/me', { headers: { authorization: `Bearer ${tk}` } })).status, tokA)) === 200);
+const me3 = await fetch(base + 'api/auth/me', { headers: { authorization: `Bearer ${tok3}` } });
+t('退出之后：这台的旧令牌问 /auth/me 是 401', me3.status === 401 && (await me3.json()).code === 'session');
+// 章过期（作废的令牌还留在设备上）：页面挂一条「去盖章」，顶栏回到「盖章」；点了去刻声卡、盖章处打开
+allow = /status of 401\b/;
+await s3.evaluate((tk) => localStorage.setItem('tj-seal-v1', JSON.stringify({ token: tk, key: 'a'.repeat(16), account: { sid: '21****34', since: '2026-11-30T00:00:00.000Z', sig: null } })), tok3);
+await go(s3, '?h=20#/');   // 换个 ?h= 才是整页重载（只改 # 不会重新问 /auth/me）
+await until(s3, () => !!document.querySelector('.toast.need'), null, 30000);
+t('章过期：页面挂着「去盖章」，顶栏回到「盖章」，设备上的章清掉', (await text(s3, '.toast.need')).includes('章过期了') && (await text(s3, '.top .seal-chip')).includes('盖章') && !(await s3.evaluate(() => localStorage.getItem('tj-seal-v1'))));
+await s3.evaluate(() => [...document.querySelectorAll('.toast.need button')].find((b) => b.textContent.includes('去盖章')).click());
+await until(s3, () => !!document.querySelector('.stamp .sid input') && !document.querySelector('.toast.need'), null, 15000);   // 提示有 0.3 秒淡出，软件渲染下更久
+t('点「去盖章」：到刻声卡、盖章处打开，提示收起', !!(await s3.$('.stamp .sid input')) && !(await s3.$('.toast.need')));
+await sleep(300);
+allow = null;
 await s3.close();
 
 // —— 8. 手机宽度 ——

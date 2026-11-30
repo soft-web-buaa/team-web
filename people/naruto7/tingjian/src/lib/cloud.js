@@ -53,7 +53,10 @@ export async function request(method, path, body = null, { timeout = 9000, creat
     if (!(res.headers.get('content-type') || '').includes('json')) return { ok: false, offline: true };
     const json = await res.json();
     if (res.ok && json && json.ok) return { ok: true, json, status: res.status };
-    if (res.status === 401 && json && json.code === 'session' && s) { clearSeal(); if (onLost) onLost(json.error); }
+    if (res.status === 401 && json && json.code === 'session' && s) {
+      clearSeal(); if (onLost) onLost(json.error);
+      if (method === 'GET') return request(method, path, body, { timeout, create });   // 读的不受章影响：去掉作废的令牌再问一次，页面别因为章过期就空着
+    }
     if (res.status === 401 && json && json.code === 'sealed' && onNeed) onNeed(json.error);
     const why = { status: res.status, code: (json && json.code) || '', wait: (json && json.wait) || 0 };
     if (res.status >= 500 || res.status === 429) return { ok: false, offline: res.status >= 500, ...why, error: (json && json.error) || '服务暂时不可用，稍后再试。' };

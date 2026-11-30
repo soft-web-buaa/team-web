@@ -209,18 +209,22 @@ const lc = (method, p, body = null, headers = {}) => lapi.handle({ method, path:
 const codeOf = () => sent.at(-1).text.match(/验证码：(\d{6})/)[1];
 const E = 'e'.repeat(16), F = 'f'.repeat(16);
 t('登记：health 报 login', (await lc('GET', '/api/health')).json.login === true && (await call('GET', '/api/health')).json.login === false);
-t('登记：没开的环境寄码 503', (await call('POST', '/api/auth/code', { sid: '21371234' })).status === 503);
-t('登记：学号样子不对 400', (await lc('POST', '/api/auth/code', { sid: '12ab' })).status === 400);
+const off = await call('POST', '/api/auth/code', { sid: '21371234' }), badSid = await lc('POST', '/api/auth/code', { sid: '12ab' });
+t('登记：没开的环境寄码 503（code=off）', off.status === 503 && off.json.code === 'off');
+t('登记：学号样子不对 400（code=sid）', badSid.status === 400 && badSid.json.code === 'sid');
 await lc('POST', '/api/discs', { id: 'ds-auth-0001', placeId: 'XY01', audio: wav(2) }, { 'x-ks-key': E });
 const c1 = await lc('POST', '/api/auth/code', { sid: ' 21371234@BUAA.edu.cn ' });
 t('登记：寄到 学号@buaa.edu.cn，回给页面的是打码的', c1.status === 200 && sent.at(-1).to === '21371234@buaa.edu.cn' && c1.json.to === '21****34@buaa.edu.cn' && !('devCode' in c1.json));
-t('登记：六十秒内不重寄', (await lc('POST', '/api/auth/code', { sid: '21371234' })).status === 429);
+const again = await lc('POST', '/api/auth/code', { sid: '21371234' });
+t('登记：六十秒内不重寄（code=wait，带还要等几秒）', again.status === 429 && again.json.code === 'wait' && again.json.wait > 0 && again.json.wait <= 60);
 const good = codeOf();
 const bad = good === '000000' ? '111111' : '000000';
-t('登记：错码 400 并报剩几次', /还能再试 4 次/.test((await lc('POST', '/api/auth/verify', { sid: '21371234', code: bad })).json.error));
+const wrong = await lc('POST', '/api/auth/verify', { sid: '21371234', code: bad });
+t('登记：错码 400 并报剩几次（code=wrong，left=4）', /还能再试 4 次/.test(wrong.json.error) && wrong.json.code === 'wrong' && wrong.json.left === 4);
 const v1 = await lc('POST', '/api/auth/verify', { sid: '21371234', code: good }, { 'x-ks-key': E });
 t('登记：验对了发令牌，作者键沿用这台设备的', v1.status === 200 && /^[A-Za-z0-9_-]{32}$/.test(v1.json.token) && v1.json.key === E && v1.json.account.sid === '21****34');
-t('登记：一码一用', (await lc('POST', '/api/auth/verify', { sid: '21371234', code: good })).status === 400);
+const reuse = await lc('POST', '/api/auth/verify', { sid: '21371234', code: good });
+t('登记：一码一用（code=expired）', reuse.status === 400 && reuse.json.code === 'expired');
 const tok = { authorization: `Bearer ${v1.json.token}` };
 t('登记：带令牌认得出我的盘', (await lc('GET', '/api/discs', null, tok)).json.discs.find((d) => d.id === 'ds-auth-0001').mine === true);
 t('登记：盖过章的键不带令牌写不进', (await lc('POST', '/api/discs', { id: 'ds-auth-0002', placeId: 'XY01', audio: wav(2) }, { 'x-ks-key': E })).json.code === 'sealed');
@@ -241,7 +245,8 @@ t('登记：假令牌 401', (await lc('GET', '/api/discs', null, { authorization
 T += 61_000;
 await lc('POST', '/api/auth/code', { sid: 'SY2106123' });
 for (let i = 0; i < 5; i++) await lc('POST', '/api/auth/verify', { sid: 'sy2106123', code: '999999' === codeOf() ? '888888' : '999999' });
-t('登记：错满五次，对的码也不收了', (await lc('POST', '/api/auth/verify', { sid: 'sy2106123', code: codeOf() })).status === 429);
+const spent = await lc('POST', '/api/auth/verify', { sid: 'sy2106123', code: codeOf() });
+t('登记：错满五次，对的码也不收了（code=tries）', spent.status === 429 && spent.json.code === 'tries');
 const v3 = await (async () => { T += 61_000; await lc('POST', '/api/auth/code', { sid: 'sy2106123' }); return lc('POST', '/api/auth/verify', { sid: 'sy2106123', code: codeOf() }, { 'x-ks-key': E }); })();
 t('登记：别人的键（已盖章）不会被认走，新账号另起一个键', v3.status === 200 && v3.json.key !== E && /^[0-9a-f]{16}$/.test(v3.json.key) && v3.json.merged === 0);
 await new Promise((r) => setTimeout(r, 150));   // 文件存储合并写，等它落盘
@@ -249,6 +254,15 @@ const raw = fs.readdirSync(dir2).filter((f) => f.endsWith('.json')).map((f) => f
 t('登记：库里不存学号原文、不存验证码原文、不存令牌原文', !raw.includes('21371234') && !raw.includes('2106123') && !raw.includes(v1.json.token) && !raw.includes(good));
 t('登记：验证码哈希字段不叫 code（云库 SDK 会把文档里的 code 当错误码，doc().get() 直接抛错，本地文件存储照不出来）', /"codeHash"/.test(raw) && !/"code"\s*:/.test(raw));
 fs.rmSync(dir2, { recursive: true, force: true });
+// 寄信失败分两种：配置类（授权码、发件地址）说「信箱没配好」，临时类（限流、超时）说「过一会儿再试」；页面按 code 分开接
+for (const [label, e, want] of [['授权码不对', Object.assign(new Error('Invalid login: 535 Login fail'), { responseCode: 535 }), 'mail-setup'], ['对方限流', Object.assign(new Error('421 try again later'), { responseCode: 421 }), 'mail-later']]) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tj-mail-'));
+  const a = createApi({ store: fileStore(d), now: () => T, login: { secret: 's'.repeat(32), mailer: { kind: 'test', send: async () => { throw e; } } } });
+  const r = await a.handle({ method: 'POST', path: '/api/auth/code', query: {}, body: { sid: '21371234' }, headers: {} });
+  t(`登记：寄信失败（${label}）502，code=${want}`, r.status === 502 && r.json.code === want);
+  await new Promise((ok) => setTimeout(ok, 150));
+  fs.rmSync(d, { recursive: true, force: true });
+}
 
 // —— 采集入馆：组员在校园里录的声音，由审核口令收进馆藏（保留录下的时刻，不走限频，可撤下） ——
 {

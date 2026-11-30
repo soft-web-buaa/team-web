@@ -63,7 +63,7 @@ export function createAuth({ store, now, secret, mailer = null, devCodes = false
     }
     // 字段名不能叫 code：云开发 PG 文档插件把文档里的 code 当错误码，doc().get() 会直接抛错（本地文件存储看不出来，上线才炸）。接口仍收 code。
     await store.put('logins', { id, codeHash: mac(`code:${sid}:${code}`), exp: now() + AUTH.codeTtl, tries: 0, sentAt: now(), day: day(), n: n + 1 });
-    return { to: `${maskSid(sid)}@${MAIL_DOMAIN}`, wait: AUTH.resendMs / 1000, ttl: AUTH.codeTtl / 1000, ...(devCodes ? { devCode: code } : {}) };
+    return { to: `${maskSid(sid)}@${MAIL_DOMAIN}`, wait: AUTH.resendMs / 1000, ...(devCodes ? { devCode: code } : {}) };
   }
 
   async function verify(raw, rawCode, deviceKey) {
