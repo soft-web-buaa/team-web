@@ -20,6 +20,8 @@ import { buildInlay } from './inlay.js';
 import { buildChanger } from './changer.js';
 import { buildLathe } from './lathe.js';
 import { createSand } from './sand.js';
+import { createShot, frameOf } from './photo.js';
+import { buildShutter, SHUTTER_R } from './shutter.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
@@ -225,6 +227,7 @@ export function reveal({ quick = false } = {}) {
   limits(S.mode);
   syncSplat();
   riseT0 = performance.now();
+  cueAt = riseT0 + 4200;   // 校园立起来以后，快门扫一道光
   const target = S.mode === 'place' && S.place ? () => heroPose(S.place) : POSES[S.mode] || POSES.home;
   if (quick || !full('intro')) {
     for (const o of G.zoneObj.values()) o.rise = quick ? 1 : o.rise;
@@ -302,6 +305,66 @@ export const bands = () => S.bands.map((b) => ({ semester: b.semester, label: b.
 export function focusSemester(sem) { S.focusSem = sem; }
 /** 年轮的放法 A（唱片变星系）：校园沉进盘里，盘心让给星系（页面上一块圆的画布叠在盘心上，见 discScreen）。 */
 export function setSink(on) { S.sink = !!on; }
+// —— 拍照（photo.js）：舞台停在这一刻，叠 N 帧成一张。返回 { canvas, px, n, ms }；拍的时候再按不理 ——
+let photo = null;
+export function takePhoto(o = {}) {
+  if (!built || photo) return Promise.reject(new Error(photo ? '正在拍' : '舞台还没搭好'));
+  const wide = canvas.clientWidth > 760;
+  if (G.shutter) G.shutter.group.visible = false;   // 快门自己不进照片（下一帧 update 会放回来）
+  finder(false);
+  return new Promise((resolve, reject) => {
+    const end = () => { photo = null; resizeNow = true; shadowDirty = true; quality.last = 0; };
+    photo = createShot(G, { target: controls.target, cover: wide ? S.inset : 0, under: wide ? 0 : S.insetBottom, tier: tierNow(), ...o,
+      onDone: (res) => { end(); resolve(res); }, onFail: (e) => { end(); reject(e); } });
+  });
+}
+export const photoProgress = () => (photo ? photo.progress() : null);
+// 快门（shutter.js）：宽屏在盘心外圈正东，窄屏和手机在东南（7 种屏幕都不被界面压住的那一段，.e2e/tmp/ring-scan.mjs 量的）。
+// 引导：开场立起来以后、整点换完盘以后各扫一道光；没人动 15 秒以后再扫，最多三次，一动就重新数。鼠标停在钮上浮出取景框
+let shutterDown = null, finderT = 0, finderEl = null, cueAt = 0, lastCue = 0, lastInput = 0, idleCues = 0;
+const SHUTTER_PSI = { wide: TAU / 4, narrow: (155 / 360) * TAU };
+function shutterScreen() {
+  const sh = G && G.shutter;
+  if (!sh || !sh.shown) return null;
+  const p = sh.group.position, w = canvas.clientWidth, h = canvas.clientHeight;
+  const c = V(p.x, p.y + 5, p.z).project(G.camera), e = V(p.x + (SHUTTER_R + 8) * sh.size, p.y + 5, p.z).project(G.camera);
+  return { x: ((c.x + 1) / 2) * w, y: ((1 - c.y) / 2) * h, r: Math.hypot(((e.x - c.x) / 2) * w, ((e.y - c.y) / 2) * h) };
+}
+function hitShutter(ev, k = 1.25) {
+  if (S.mode !== 'home' || photo) return null;
+  const s = shutterScreen();
+  if (!s) return null;
+  const b = canvas.getBoundingClientRect();
+  return Math.hypot(ev.clientX - b.left - s.x, ev.clientY - b.top - s.y) < Math.max(22, s.r * k) ? s : null;   // 至少 44 像素见方（触屏的下限）
+}
+// 取景框：照片会拍进去的那一块（photo.js 的 frameOf），四个角
+function finder(on) {
+  if (!labelsEl) return;
+  if (!finderEl) { finderEl = document.createElement('div'); finderEl.className = 'finder'; finderEl.innerHTML = '<i></i><i></i><i></i><i></i>'; labelsEl.appendChild(finderEl); }
+  if (on) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, wide = w > 760, f = frameOf(w, h, wide ? S.inset : 0, wide ? 0 : S.insetBottom);
+    Object.assign(finderEl.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.s}px`, height: `${f.s}px` });
+  }
+  finderEl.classList.toggle('on', !!on);
+}
+function stepShutter(now, dt) {
+  const sh = G.shutter;
+  if (!sh) return;
+  const show = S.mode === 'home' && revealed && !shot && now - riseT0 > 2600;
+  const phone = canvas.clientWidth <= 760;
+  // 手机：盘面小，钮放大到 3.2 倍（屏幕上约 38 像素）；往里挪到 690，放大了也不压到刻纹带（RIN 775）
+  sh.setPsi(canvas.clientWidth >= 1200 ? SHUTTER_PSI.wide : SHUTTER_PSI.narrow, phone ? 690 : 712);
+  sh.setSize(phone ? 3.2 : 1);
+  let cue = false;
+  if (show && cueAt && now >= cueAt) { cue = true; cueAt = 0; }
+  else if (show && now - lastInput > 15000 && now - lastCue > 16000 && idleCues < 3) { cue = true; idleCues++; }
+  if (cue) {
+    sh.glint(now); lastCue = now;
+    // 手机没有悬停：扫光那一下，取景框跟着闪一下（1.4 秒），告诉人这颗钮管的是这一块
+    if (phone && shutterDown == null) { finder(true); clearTimeout(finderT); finderT = setTimeout(() => { if (shutterDown == null) finder(false); }, 1400); }
+  }
+  if (sh.update(now, dt, { show, reduced, night: G.U.uNight.value })) shadowDirty = true;
+}
 // 沙画（sand 模式）：频率 f 赫兹的单音推板，0 = 不响、沙停着；pourSand 撒一层新沙。声音本身由页面用 audio.js 合成
 export const setSand = (f) => { S.sandF = f; if (G && G.sand) G.sand.tune(f); };
 export const pourSand = () => { if (G && G.sand) G.sand.pour(); };
@@ -912,7 +975,15 @@ function dialTagAt(ev) {
 function wirePointer() {
   canvas.addEventListener('pointerdown', async (ev) => {
     down = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp };
+    lastInput = performance.now(); idleCues = 0;
     if (shot || S.mode === 'place') return;
+    // 快门：按下去沉，松手在钮上才拍（拖走了不拍）；按着时浮出取景框
+    if (hitShutter(ev)) {
+      ev.stopImmediatePropagation(); ev.preventDefault();
+      canvas.setPointerCapture(ev.pointerId);
+      shutterDown = ev.pointerId; G.shutter.press(true); finder(true);
+      return;
+    }
     const pp = platterPoint(ev);
     // 拨盘沿：按住唱盘最外面那圈钟拨，松手时灯下是哪个整点就换哪张（B 样品没有这个）。按住时盘停下，没换就接着放
     if (pp && !G.hand && !sw && !cut && pp.rho > RP - 4 && pp.rho < PR + 18) {
@@ -966,6 +1037,11 @@ function wirePointer() {
     hoverAt(ev);
   });
   const release = (ev) => {
+    if (shutterDown != null && ev.pointerId === shutterDown) {
+      shutterDown = null; down = null; G.shutter.press(false);
+      if (ev.type === 'pointerup' && hitShutter(ev, 1.6) && cb.shutter) cb.shutter(); else finder(false);
+      return;
+    }
     if (dialGrab && ev.pointerId === dialGrab.id) {
       const { resume, net } = dialGrab, h = Math.round(dialHour()) % 24;
       dialGrab = null; down = null;
@@ -1010,10 +1086,13 @@ function wirePointer() {
   });
 }
 function hoverAt(ev) {
-  const h = pick(ev);
+  lastInput = performance.now(); idleCues = 0;
+  const onShutter = !!hitShutter(ev);
+  if (shutterDown == null) finder(onShutter);
+  const h = onShutter ? null : pick(ev);
   const pp = platterPoint(ev);
   const onGroove = pp && pp.rho > RIN - 20 && pp.rho < ROUT + 20 && current && !h && S.mode !== 'place';
-  canvas.classList.toggle('is-pointing', !!(h && (h.place || h.bldg)) || !!onGroove);
+  canvas.classList.toggle('is-pointing', !!(h && (h.place || h.bldg)) || !!onGroove || onShutter);
   canvas.classList.toggle('is-dial', !G.hand && !sw && !h && !!pp && pp.rho > RP - 4 && pp.rho < PR + 18 && S.mode !== 'place');
   S.hoverBand = pp && !h && pp.rho > RIN - 2 && pp.rho < ROUT + 2 ? bandAt(S.layout, pp.rho) : -1;
   S.hover = h ? (h.zone || G.pinObj.get(h.place).zone) : null;
@@ -1168,6 +1247,7 @@ export function swapDisc(h) {
 function endSwap() {
   if (!sw) return;
   const s = sw; sw = null;
+  cueAt = performance.now() + 700;   // 换完盘，快门扫一道光
   if (!s.drawn) { plateH = s.h; if (G) G.setPlate(plateText(s.h)); }
   if (G) { G.plateFade(1); G.changer.end(); G.renderPass.split = null; }
   s.res();
@@ -1217,6 +1297,7 @@ const dialHour = () => wrap(G.hand ? clock.shown : ((dialRot() + LAMP_PSI) / TAU
 function frame(now) {
   requestAnimationFrame(frame);
   if (!visible) return;
+  if (photo) { photo.step(); return; }   // 在拍：这一刻停住，帧交给 photo.js 叠
   frames++;
   const dt = Math.min(0.25, lastNow ? (now - lastNow) / 1000 : 0.016);   // 慢设备一帧很长：动画按真实时间走，不拖尾
   lastNow = now;
@@ -1388,6 +1469,7 @@ function frame(now) {
   updateTags();
   if (!(G.renderPass && G.renderPass.split)) stepLight(now);
   G.changer.update({ entries: S.leafList, onPlate: plateH, night: G.U.uNight.value, dt, t: sw ? now - sw.t0 : null });
+  stepShutter(now, dt);
   const at = current && current.e.at ? current.e.at : current && current.e.date ? `${current.e.date}T12:00:00` : null;
   applySeason((at && seasonOf(at)) || seasonOf(new Date()) || '秋');
   // 移轴：焦平面落在镜头看的那一点；地点模式下虚得多，盘面退成模糊的轮廓
@@ -1509,6 +1591,7 @@ export async function init(canvasNode, labelsNode, campus) {
   G.inlay = buildInlay({ scene: G.scene, campus, LABEL_R });
   G.sand = createSand({ scene: G.scene, RP });
   G.sand.tune(S.sandF || 0);
+  G.shutter = buildShutter({ scene: G.scene, scope: COL.scope });
   G.lathe = buildLathe({ scene: G.scene, scope: COL.scope });
   G.changer = buildChanger({ scene: G.scene, RP, LABEL_R, PLINTH: G.PLINTH, STUDIO: G.STUDIO, scope: COL.scope, plateText,
     hourColor: (h) => { const t = tokensAt(h + 0.5), c = new THREE.Color().setRGB(t.bg0[0] / 255, t.bg0[1] / 255, t.bg0[2] / 255, THREE.SRGBColorSpace).lerp(new THREE.Color().setRGB(t.light.col[0] / 255, t.light.col[1] / 255, t.light.col[2] / 255, THREE.SRGBColorSpace), 0.3); return c.multiplyScalar(0.95 / Math.max(c.r, c.g, c.b, 1e-3)); } });
@@ -1566,7 +1649,7 @@ export async function init(canvasNode, labelsNode, campus) {
   document.addEventListener('visibilitychange', () => { visible = !document.hidden; lastNow = 0; });
   requestAnimationFrame(frame);
   if (pendingReveal) { const p = pendingReveal; pendingReveal = null; reveal(p); }
-  window.__stage = { get mode() { return S.mode; }, get sand() { return G && G.sand ? G.sand.state() : null; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
+  window.__stage = { shutter: () => shutterScreen(), get mode() { return S.mode; }, get sand() { return G && G.sand ? G.sand.state() : null; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
     shows, get season() { return seasonCur; }, get pos() { return position(); }, get playing() { return playing(); }, get clip() { return current && current.e.id; },
     heroLift: (pid) => G.heroObj.get(pid)?.lift ?? null, crowd: (pid) => (S.data ? S.data.values.get(pid) ?? 0 : null), get dataForm() { return S.data ? S.data.form : null; }, get revealed() { return revealed; },
     pinScreen: (pid) => { const o = G.pinObj.get(pid); const v = o.group.position.clone().setY(o.group.position.y + o.head.position.y - 2).project(G.camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },

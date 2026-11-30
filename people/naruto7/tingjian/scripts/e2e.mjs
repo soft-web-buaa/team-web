@@ -143,6 +143,26 @@ console.log('— 1b. 唱机就是钟、换盘');
   t('整点自己换：过了七点，盘自己换成十九时', auto && (await st()).at == null);
 }
 
+// —— 1c. 快门与拍立得（stage/shutter.js、photo.js、lib/snap.js）：唱机盘心外圈一颗钮，悬停出取景框，点了相纸退出来显影，收起 ——
+console.log('— 1c. 快门与拍立得');
+await go(p, '?h=10#/');
+const sh = (await until(p, () => window.__stage.shutter(), null, 30000)) ? await p.evaluate(() => window.__stage.shutter()) : null;
+t('快门：首页唱机上有一颗钮，四周没被界面压住', !!sh && (await p.evaluate((s) => { const cv = document.querySelector('.stage canvas'); return [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dy]) => { const e = document.elementFromPoint(s.x + dx, s.y + dy); return e === cv || (e && e.closest('.labels')); }); }, sh)));
+if (sh) {
+  await p.mouse.move(sh.x, sh.y); await sleep(700);
+  t('快门：鼠标停上去，浮出照片会拍进去的那一块（取景框）', !!(await p.$('.labels .finder.on')));
+  await p.mouse.down(); await sleep(150); await p.mouse.up();
+  await p.waitForSelector('.polaroid', { timeout: 5000 }).catch(() => {});
+  t('快门：点下去，相纸退出来在显影', !!(await p.$('.polaroid.develop')));
+  const dev = await p.waitForSelector('.polaroid.done', { timeout: 40000 }).then(() => true, () => false);
+  const line = await text(p, '.polaroid .line');
+  t(`拍立得：显影完，下面写着这一刻（${line}），叠了 ${await text(p, '.polaroid .meta')}`, dev && /月.*日.*时/.test(line));
+  t('拍立得：有「存下来」和「收起」', !!(await p.$('.polaroid .btn:not(.ghost)')) && !!(await p.$('.polaroid .ghost')));
+  await p.click('.polaroid .ghost'); await sleep(900);
+  const moving = await p.evaluate(async () => { const a = window.__stage.frames; await new Promise((r) => setTimeout(r, 1500)); return window.__stage.frames > a; });
+  t('拍立得：收起以后相纸和取景框都收了，舞台接着走', !(await p.$('.polaroid')) && !(await p.$('.labels .finder.on')) && moving);
+}
+
 // —— 2. 留声机 → 进一栋楼 → 楼被提起来 ——
 console.log('— 2. 留声机 → 进一栋楼 → 楼被提起来');
 await go(p, '?h=10#/');
@@ -651,6 +671,8 @@ await sleep(2000);
 const ov = await m.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 t('手机：没有横向滚动', !ov);
 t('手机：纸是底部抽屉', (await m.$eval('.paper', (el) => el.getBoundingClientRect().bottom)) >= 843);
+const msh = (await until(m, () => window.__stage.shutter(), null, 30000)) ? await m.evaluate(() => window.__stage.shutter()) : null;
+t(`手机：唱机上的快门看得见、够大（屏幕上直径 ${msh ? Math.round(msh.r * 2) : 0} 像素），四周没被抽屉和播放条压住`, !!msh && msh.r * 2 >= 30 && (await m.evaluate((s) => { const cv = document.querySelector('.stage canvas'); return [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dy]) => { const e = document.elementFromPoint(s.x + dx, s.y + dy); return e === cv || (e && e.closest('.labels')); }); }, msh)));
 await m.screenshot({ path: path.join(out, 'm-home.png') });
 // 刻钮不压纸：抽屉里每颗看得见的按钮，中心点点下去落在它自己身上，不落在刻钮上
 const pressCovers = () => m.evaluate(() => {

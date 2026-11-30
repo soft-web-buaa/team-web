@@ -49,6 +49,15 @@ a { color: inherit; }
 .stage canvas.is-scratching { cursor: grabbing; }
 .stage canvas.is-dial { cursor: grab; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+/* 取景框：鼠标停在唱机的快门上（手机：按着时），浮出照片会拍进去的那一块（stage.js finder、photo.js frameOf） */
+.labels .finder { position: absolute; opacity: 0; transition: opacity 0.35s; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.55)); }
+.labels .finder.on { opacity: 1; }
+.labels .finder i { position: absolute; width: 26px; height: 26px; border: 0 solid rgba(255, 255, 255, 0.82); }
+.labels .finder i:nth-child(1) { left: 0; top: 0; border-width: 1.5px 0 0 1.5px; }
+.labels .finder i:nth-child(2) { right: 0; top: 0; border-width: 1.5px 1.5px 0 0; }
+.labels .finder i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 1.5px 1.5px; }
+.labels .finder i:nth-child(4) { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0; }
+@media (prefers-reduced-motion: reduce) { .labels .finder { transition: none; } }
 .tag { position: absolute; left: 0; top: 0; will-change: transform; }
 .tag > span {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;

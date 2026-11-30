@@ -55,6 +55,18 @@ export async function soundOf(e) {
   return out;
 }
 
+/** 快门：一声很轻的机械「咔嗒」（拍照，snap.js）：前一声是快门片弹开，45 毫秒后一声轻的是它落回去。 */
+export function shutterClick() {
+  if (!ctx) return;
+  const fs = ctx.sampleRate, n = Math.round(fs * 0.12), t2 = Math.round(fs * 0.045), b = ctx.createBuffer(1, n, fs), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.exp(-i / (fs * 0.004)) + (i >= t2 ? 0.6 * Math.exp(-(i - t2) / (fs * 0.009)) : 0));
+  const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+  bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8; g.gain.value = 0.12;
+  src.buffer = b;
+  src.connect(bp).connect(g).connect(ctx.destination);
+  src.start();
+}
+
 /** 落针：电机从停到转时一声很轻的「嗒」。 */
 export function dropClick() {
   if (!ctx) return;

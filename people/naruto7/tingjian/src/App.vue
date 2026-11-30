@@ -12,6 +12,8 @@ import { Q } from './lib/albums.js';
 import { startRadio, holdRadio } from './lib/radio.js';
 import ClockFace from './components/ClockFace.vue';
 import Deck from './components/Deck.vue';
+import Polaroid from './components/Polaroid.vue';
+import { shoot } from './lib/snap.js';
 import Press from './components/Press.vue';
 import Screen from './components/Screen.vue';
 import RecordSheet from './components/RecordSheet.vue';
@@ -51,6 +53,7 @@ watch(() => S.ask.n, (n) => router.push({ path: '/mine', query: { card: String(n
 stage.on('place', (pid) => router.push(`/place/${pid}`));
 stage.on('empty', () => { if (route.name === 'place') router.push('/'); });
 stage.on('clip', (c) => { ui.clip = c; });
+stage.on('shutter', () => shoot());   // 唱机上的快门（stage/shutter.js）
 // 一张放完：整站的天色是跟着它拨过去的，停一会儿自己回到此刻（队列和「那一晚」自己管钟）
 let backT = 0;
 stage.on('end', () => {
@@ -114,6 +117,7 @@ onMounted(async () => {
 
   <!-- 播放条和刻钮在屏风后面就挂好、只是藏着：原来屏风拿掉的那一刻才挂，这一下的排版落在进站的镜头里（约 70 毫秒的一帧） -->
   <Deck v-show="!ui.screen" />
+  <Polaroid />
   <Press v-show="!ui.screen" />
   <WalkCard v-show="!ui.screen" />
   <RecordSheet v-if="!ui.screen && ui.take" />
