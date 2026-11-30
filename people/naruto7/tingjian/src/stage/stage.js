@@ -19,6 +19,7 @@ import { createDome } from './dome.js';
 import { buildInlay } from './inlay.js';
 import { buildChanger } from './changer.js';
 import { buildLathe } from './lathe.js';
+import { createSand } from './sand.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
@@ -69,6 +70,7 @@ const POSES = {
     return { t: V(0, 40, 0), d: Math.max(3100, fitDist((RP + 200) * 1.12)), polar: 0.66, az: -0.62 };
   },
   time: () => ({ t: V(0, 0, 0), d: fitDist(RP + 140), polar: 0.035, az: 0 }),
+  sand: () => ({ t: V(0, 0, 0), d: fitDist(RP + 120), polar: 0.24, az: 0 }),   // 沙画：近乎俯看，节线才认得清；留一点斜，看得出是摆在唱机上的一块板
   mine: () => ({ t: V(40, -40, 40), d: Math.max(3000, fitDist((RP + 250) * 1.05)), polar: 0.74, az: 0.42 }),
   screen: () => grooveClose(),
   high: () => ({ t: V(0, 0, 0), d: Math.max(3600, fitDist((RP + 250) * 1.3)), polar: 0.42, az: poseNow().az }),
@@ -175,14 +177,12 @@ export function setMode(mode, { pid = null } = {}) {
   if (prev === mode && prevPlace === pid) return;
   const crowd = mode === 'community' || mode === 'mine';
   S.mode = mode;
+  if (mode === 'sand' && motorOn) setMotor(false, true);   // 沙不跟着盘转
   S.place = mode === 'place' ? pid : null;
   S.zone = mode === 'place' && pid ? G.pinObj.get(pid).zone : null;
   S.mineOnly = mode === 'mine';
   if (built && G.ground) G.ground.visible = mode === 'community' && !!S.data && GROUND_FORMS.has(S.data.form);
-  G.controls_minPolar = mode === 'time' ? 0.02 : 0.32;
-  controls.minPolarAngle = G.controls_minPolar;
-  // 地点里能压得更低：门廊、台阶这些近人的构件要平着看，俯看只剩屋顶（其余板块仍是原来的 1.18）
-  controls.maxPolarAngle = mode === 'place' ? 1.46 : 1.18;
+  limits(mode);
   if (!revealed) return;
   syncSplat();
 
@@ -212,9 +212,17 @@ export function setMode(mode, { pid = null } = {}) {
 const stateView = () => ({ mode: S.mode, place: S.place, zone: S.zone });
 
 /** 屏风退开之后：刻槽里一镜拉出整台唱机（刻声的 Powers of Ten 倒放），区块从盘心往外立起来。 */
+// 机位的俯仰限：年轮和沙画要几乎正俯看。直接打开这两页时 setMode 在舞台搭好之前就返回了，所以进场（reveal）时再设一遍
+function limits(mode) {
+  G.controls_minPolar = mode === 'time' || mode === 'sand' ? 0.02 : 0.32;
+  controls.minPolarAngle = G.controls_minPolar;
+  // 地点里能压得更低：门廊、台阶这些近人的构件要平着看，俯看只剩屋顶（其余板块仍是原来的 1.18）
+  controls.maxPolarAngle = mode === 'place' ? 1.46 : 1.18;
+}
 export function reveal({ quick = false } = {}) {
   if (!built) { pendingReveal = { quick }; return; }
   revealed = true;
+  limits(S.mode);
   syncSplat();
   riseT0 = performance.now();
   const target = S.mode === 'place' && S.place ? () => heroPose(S.place) : POSES[S.mode] || POSES.home;
@@ -294,6 +302,11 @@ export const bands = () => S.bands.map((b) => ({ semester: b.semester, label: b.
 export function focusSemester(sem) { S.focusSem = sem; }
 /** 年轮的放法 A（唱片变星系）：校园沉进盘里，盘心让给星系（页面上一块圆的画布叠在盘心上，见 discScreen）。 */
 export function setSink(on) { S.sink = !!on; }
+// 沙画（sand 模式）：频率 f 赫兹的单音推板，0 = 不响、沙停着；pourSand 撒一层新沙。声音本身由页面用 audio.js 合成
+export const setSand = (f) => { S.sandF = f; if (G && G.sand) G.sand.tune(f); };
+export const pourSand = () => { if (G && G.sand) G.sand.pour(); };
+export const sand = () => (G && G.sand ? G.sand.state() : { ready: false });
+export const sandModes = async () => (G && G.sand ? (await G.sand.load(), G.sand.modes()) : []);
 let sinkK = 0;
 /** 盘心（刻纹带以内）此刻在屏幕上的圆：{ x, y, r }（CSS 像素）；镜头还在飞时 settled = false。 */
 export function discScreen() {
@@ -1055,7 +1068,7 @@ function updateTags() {
     const o = G.pinObj.get(p.id), t = tags.get(p.id);
     const crowd = S.mode === 'community';
     const mine = S.mode === 'mine' && (S.pins.get(p.id) || []).some((x) => x.mine);
-    const show = revealed && !shot && S.mode !== 'place' && S.mode !== 'time' && (S.hoverPlace === p.id || (crowd && (S.medals ? o.medal && o.medal.visible : topN.has(p.id))) || mine || (S.mode === 'home' && S.hover === p.z && !narrow));
+    const show = revealed && !shot && S.mode !== 'place' && S.mode !== 'time' && S.mode !== 'sand' && (S.hoverPlace === p.id || (crowd && (S.medals ? o.medal && o.medal.visible : topN.has(p.id))) || mine || (S.mode === 'home' && S.hover === p.z && !narrow));
     const n = crowd ? (vals.get(p.id) || 0) : mine ? (S.pins.get(p.id) || []).filter((x) => x.mine).length : (S.pins.get(p.id) || []).length;
     const b = t.querySelector('b');
     const txt = n ? (crowd && (!S.data || S.data.metric === 'count') ? `${n} 张` : String(n)) : '';
@@ -1218,9 +1231,10 @@ function frame(now) {
     }
     if (sinkK > 0.001 || o.sunk) { o.bgroup.scale.y = Math.max(0.001, easeOut(o.rise) * (1 - 0.985 * sinkK)); o.sunk = sinkK > 0.001; }
   });
-  const sinkGoal = S.sink && S.mode === 'time' ? 1 : 0;
+  const sinkGoal = (S.sink && S.mode === 'time') || S.mode === 'sand' ? 1 : 0;
   sinkK += (sinkGoal - sinkK) * (reduced ? 1 : 1 - Math.exp(-dt / 0.35));
   if (Math.abs(sinkGoal - sinkK) < 0.002) sinkK = sinkGoal;
+  if (G.sand && (S.mode === 'sand' || G.sand.visible)) G.sand.tick(dt, S.mode === 'sand' && sinkK > 0.6, toks().dark);
   // 区块：地点模式下，这个地点所在的区块照常，其余压暗；悬停的区块抬一点
   G.zoneObj.forEach((o, id) => {
     const inPlace = S.mode === 'place';
@@ -1493,6 +1507,8 @@ export async function init(canvasNode, labelsNode, campus) {
   G.field = createField(G.renderer, campus, { n: lite ? 256 : 512 });
   if (G.field.ok) audio.setWallAt(G.field.wallAt);
   G.inlay = buildInlay({ scene: G.scene, campus, LABEL_R });
+  G.sand = createSand({ scene: G.scene, RP });
+  G.sand.tune(S.sandF || 0);
   G.lathe = buildLathe({ scene: G.scene, scope: COL.scope });
   G.changer = buildChanger({ scene: G.scene, RP, LABEL_R, PLINTH: G.PLINTH, STUDIO: G.STUDIO, scope: COL.scope, plateText,
     hourColor: (h) => { const t = tokensAt(h + 0.5), c = new THREE.Color().setRGB(t.bg0[0] / 255, t.bg0[1] / 255, t.bg0[2] / 255, THREE.SRGBColorSpace).lerp(new THREE.Color().setRGB(t.light.col[0] / 255, t.light.col[1] / 255, t.light.col[2] / 255, THREE.SRGBColorSpace), 0.3); return c.multiplyScalar(0.95 / Math.max(c.r, c.g, c.b, 1e-3)); } });
@@ -1550,7 +1566,7 @@ export async function init(canvasNode, labelsNode, campus) {
   document.addEventListener('visibilitychange', () => { visible = !document.hidden; lastNow = 0; });
   requestAnimationFrame(frame);
   if (pendingReveal) { const p = pendingReveal; pendingReveal = null; reveal(p); }
-  window.__stage = { get mode() { return S.mode; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
+  window.__stage = { get mode() { return S.mode; }, get sand() { return G && G.sand ? G.sand.state() : null; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
     shows, get season() { return seasonCur; }, get pos() { return position(); }, get playing() { return playing(); }, get clip() { return current && current.e.id; },
     heroLift: (pid) => G.heroObj.get(pid)?.lift ?? null, crowd: (pid) => (S.data ? S.data.values.get(pid) ?? 0 : null), get dataForm() { return S.data ? S.data.form : null; }, get revealed() { return revealed; },
     pinScreen: (pid) => { const o = G.pinObj.get(pid); const v = o.group.position.clone().setY(o.group.position.y + o.head.position.y - 2).project(G.camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },

@@ -5,10 +5,11 @@ import PlaceView from './views/PlaceView.vue';
 import CommunityView from './views/CommunityView.vue';
 import TimeView from './views/TimeView.vue';
 import MineView from './views/MineView.vue';
-// 不在进站路上的三页按需加载（首屏的包小一点）
+// 不在进站路上的四页按需加载（首屏的包小一点）
 const AboutView = () => import('./views/AboutView.vue');
 const LabView = () => import('./views/LabView.vue');
 const ShelfView = () => import('./views/ShelfView.vue');
+const SandView = () => import('./views/SandView.vue');
 
 export const NAV = [
   { name: 'home', to: '/', label: '留声机', hint: '何处' },
@@ -29,6 +30,7 @@ const router = createRouter({
     { path: '/shelf', name: 'shelf', component: ShelfView, meta: { title: '唱片架', mode: 'screen' } },
     { path: '/lab', name: 'lab', component: LabView, meta: { title: '样张', mode: 'home' } },
     { path: '/about', name: 'about', component: AboutView, meta: { title: '关于', mode: 'home' } },
+    { path: '/sand', name: 'sand', component: SandView, meta: { title: '沙画', mode: 'sand' } },   // 不进导航：入口在晨兴音乐厅、「关于」、声纹旁
     { path: '/:rest(.*)*', redirect: '/' },
   ],
   scrollBehavior: () => ({ top: 0 }),

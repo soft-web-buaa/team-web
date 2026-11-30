@@ -8,7 +8,7 @@ import { wavePath } from '../lib/wave.js';
 import * as stage from '../stage/stage.js';
 import { landingLine } from '../kesheng/web/rings.js';
 import { pushSig } from '../lib/seal.js';
-import { measure, paint, caption } from '../lib/voiceprint.js';
+import { measure, paint, caption, loudestHz } from '../lib/voiceprint.js';
 import { clock } from '../lib/clock.js';
 
 const router = useRouter();
@@ -24,7 +24,9 @@ const d = computed(() => (env.value ? wavePath(env.value, ui.take.seconds, 160, 
 const minDay = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const maxDay = new Date(Date.now() + 395 * 86400000).toISOString().slice(0, 10);
 // 声纹（voiceprint.js）：语谱图 + 认出这段声音用的地标峰 + 几个数。录的、传的都有
-const vp = ref(null), vpInfo = ref(null);
+const vp = ref(null), vpInfo = ref(null), vpPeak = ref(0);
+// 声纹旁的沙画：按这段最响的频率合成一个单音。开新标签页，这张还没发出去，不能走开
+const sandHref = computed(() => router.resolve({ path: '/sand', query: { peak: vpPeak.value.toFixed(1), from: up.value ? '刚传上来的这段' : '刚刻的这段' } }).href);
 const up = computed(() => ui.take && ui.take.source === 'upload');
 // 传上来的：什么时候录的（默认是文件的修改时间，可以改；不晚于现在、不早于三十六小时前——服务端只认这一段，再早就按发出的那一刻算）
 const pad = (n) => String(n).padStart(2, '0');
@@ -37,6 +39,7 @@ function drawVp() {
   const W = Math.min(508, vp.value.parentElement.clientWidth || 508);
   paint(vp.value, m, { W, H: 132, dark: !!clock.tokens.dark });
   vpInfo.value = caption(m);
+  vpPeak.value = loudestHz(m.frames, m.fs, m.fftSize);
 }
 onMounted(drawVp);
 watch(() => clock.tokens.dark, drawVp);
@@ -74,6 +77,7 @@ function drop() {
     <figure class="vp">
       <canvas ref="vp" role="img" :aria-label="vpInfo ? `声纹：${vpInfo.line}` : '声纹'"></canvas>
       <figcaption><b>声纹</b>　{{ vpInfo ? vpInfo.line : '在量……' }}<span v-if="vpInfo && vpInfo.why" class="why">{{ vpInfo.why }}。</span></figcaption>
+      <a v-if="vpPeak" class="link fine" :href="sandHref" target="_blank" rel="noopener">它最响的是 {{ Math.round(vpPeak) }} 赫：拿这个音做一幅沙画 ↗</a>
     </figure>
     <p v-if="up && ui.take.note" class="fine">{{ ui.take.note }}</p>
     <label v-if="up" class="field"><span>什么时候录的（默认是文件的修改时间）</span><input v-model="when" type="datetime-local" class="input" :min="whenMin" :max="whenMax"></label>

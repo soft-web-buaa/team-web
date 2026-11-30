@@ -313,10 +313,36 @@ await tabs[2].click();
 await sleep(400);
 t('一代人：校史时间线，每条有出处', (await p.$$('.era li')).length >= 10);
 
+// —— 4b. 沙画（#/sand，不进导航）：唱片上盖一块中心夹住的铝板，放一个单音，沙停在节线上 ——
+console.log('— 4b. 沙画');
+const CH = JSON.parse(fs.readFileSync('public/data/chladni.json', 'utf8')).modes.filter((k) => k.f >= 120).sort((a, b) => a.f - b.f);
+const dialAt = (hz) => Math.round((1000 * Math.log(hz / (CH[0].f * 0.94))) / Math.log((CH[CH.length - 1].f * 1.03) / (CH[0].f * 0.94)));
+const dialTo = (hz) => p.$eval('.dial input', (el, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, dialAt(hz));
+await p.evaluate(() => { location.hash = '#/sand?f=802.2'; });
+await until(p, () => window.__stage.mode === 'sand' && window.__stage.sand && window.__stage.sand.k && window.__stage.sand.n);
+const sd = await p.evaluate(() => window.__stage.sand);
+t(`沙画：802 Hz 是 4 条节径、1 个节圆（${sd.k ? `${sd.k.n}/${sd.k.m}` : '没出来'}），沙撒上了 ${sd.n} 粒`, sd.k && sd.k.n === 4 && sd.k.m === 1 && sd.n > 1000);
+t('页面写出节径、节圆', (await text(p, '.readout')).includes('4 条节径 · 1 个节圆'));
+await p.evaluate(() => [...document.querySelectorAll('.paper button')].find((b) => b.textContent.includes('下一个共振')).click());
+await until(p, () => window.__stage.sand.k && window.__stage.sand.k.n === 8, null, 15000);
+t('下一个共振：884 Hz，8 条节径', (await p.evaluate(() => window.__stage.sand.k.n)) === 8 && (await text(p, '.readout .freq')).includes('884'));
+await dialTo(312); await sleep(800);
+t('拨到两个共振中间（312 Hz）：页面照实说没有共振', (await text(p, '.readout')).includes('没有共振') && (await p.evaluate(() => window.__stage.sand.gain * 64)) < 1);
+await dialTo(2735.5); await sleep(800);
+t('拨到 2735 Hz：两个振型挨着，照实说是叠起来的', (await text(p, '.readout')).includes('叠起来'));
+await p.evaluate(() => [...document.querySelectorAll('.paper button')].find((b) => b.textContent.includes('放出这个音')).click());
+await sleep(600);
+t('放出这个音（按钮按下）', (await p.$eval('.paper button[aria-pressed]', (b) => b.getAttribute('aria-pressed')).catch(() => '')) === 'true');
+await p.evaluate(() => { location.hash = '#/about'; });
+await until(p, () => window.__stage.mode === 'home');
+t('离开沙画：推板的音停了（舞台上的频率归零）', (await p.evaluate(() => window.__stage.sand.f)) === 0);
+t('「关于」里有沙画的入口', !!(await p.$('.paper a[href="#/sand"]')));
+
 // —— 5. 刻一张（假麦克风）→ 选地点 → 发出去 → 落到针上 ——
 console.log('— 5. 刻一张（假麦克风）→ 选地点 → 发出去 → 落到针上');
 await p.evaluate(() => { location.hash = '#/place/XY04'; });
 await until(p, () => window.__stage.place === 'XY04' && !window.__stage.flying);
+t('晨兴音乐厅页有沙画的入口', !!(await p.$('.paper a[href="#/sand"]')));
 const press = await p.$('.press');
 const pb = await press.boundingBox();
 await p.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
@@ -353,6 +379,9 @@ console.log('— 5b. 传一段');
     await p.waitForSelector('.rec-sheet .vp canvas', { timeout: 20000 }).catch(() => {});
     const vp = await text(p, '.rec-sheet .vp');
     t(`传一段：刻完出现表单和声纹（${vp.slice(0, 60)}）`, (await text(p, '.rec-sheet .kicker')).includes('传上来') && /地标峰/.test(vp));
+    const sandA = await p.$eval('.rec-sheet .vp a', (a) => [a.getAttribute('href'), a.target]).catch(() => ['', '']);
+    const pk = Number((/peak=([\d.]+)/.exec(sandA[0]) || [])[1]);
+    t(`声纹旁：按最响的频率去沙画，开新标签页（传的这段是 440 Hz 加一个弱的 1320 Hz，量出 ${pk} Hz）`, Math.abs(pk - 440) < 6 && sandA[1] === '_blank');
     t('传一段：有「什么时候录的」，地点预选为晨兴', !!(await p.$('.rec-sheet input[type=datetime-local]')) && (await text(p, '.rec-sheet .chip.on')) === '晨兴音乐厅');
     await p.type('.rec-sheet input[maxlength="40"]', '走查传的一段');
     await p.screenshot({ path: path.join(out, '5b-before-send.png') });
@@ -372,6 +401,16 @@ console.log('— 5b. 传一段');
     t('传一段：发出去了，云上有这一张', up.length === 1 && up[0].placeId === 'XY04' && up[0].seconds > 2.5);
   }
 }
+
+// —— 5c. 这段的沙画：正在放的那张，按它最响的频率落到最近的振型 ——
+console.log('— 5c. 这段的沙画');
+if (await until(p, () => [...document.querySelectorAll('.paper button.link')].some((b) => b.textContent.includes('沙画')), null, 20000)) await p.evaluate(() => [...document.querySelectorAll('.paper button.link')].find((b) => b.textContent.includes('沙画')).click());
+await until(p, () => window.__stage.mode === 'sand' && window.__stage.sand && window.__stage.sand.k, null, 30000);
+const s5 = await p.evaluate(() => ({ q: decodeURIComponent(location.hash), s: window.__stage.sand }));
+t(`正在放的这段 → 沙画：最响在 400–440 Hz（假麦克风的嘟声或传的那段），落到最近的振型 2 条节径 · 1 个节圆（${s5.q.slice(0, 60)}）`, /peak=(39\d|4[0-4]\d)/.test(s5.q) && s5.s && s5.s.k && s5.s.k.n === 2 && s5.s.k.m === 1);
+t('沙画页如实写「按…最响的频率合成一个单音」', (await text(p, '.from')).includes('最响的频率'));
+await p.evaluate(() => { location.hash = '#/place/XY04'; });
+await until(p, () => window.__stage.place === 'XY04' && !window.__stage.flying);
 
 // —— 6. 钉一句话 ——
 console.log('— 6. 钉一句话');

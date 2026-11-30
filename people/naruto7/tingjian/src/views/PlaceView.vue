@@ -11,6 +11,8 @@ import AddToAlbum from '../components/AddToAlbum.vue';
 import PaperSlip from '../components/PaperSlip.vue';
 import { L, atPlace, placeLine, placeLede, play, isPublic, toggleHeard, toggleFav, isFav, title, laterOf, addLater, removeLater, dropEcho, say } from '../lib/library.js';
 import { request, photoUrl } from '../lib/cloud.js';
+import { soundOf } from '../lib/audio.js';
+import { loudestOfPcm } from '../lib/voiceprint.js';
 
 const route = useRoute(), router = useRouter();
 const pid = computed(() => route.params.id);
@@ -28,6 +30,14 @@ const neighbors = computed(() => L.places.filter((p) => p.z === place.value?.z &
 // 「后来」：正在放的这张盘旁边叠着的纸签（最新在上）；我的盘多一颗「写一句后来」。
 const laters = computed(() => { void L.version; return playingHere.value ? laterOf(playingHere.value.id) : []; });
 const writing = ref(false), draft = ref(''), laterErr = ref(''), sticking = ref(false);
+// 这段声音的沙画：取它在板能唱的那一段（120 Hz–4 kHz）里最响的频率，沙画页落到最近的振型上
+const sanding = ref(false);
+async function toSand(e) {
+  sanding.value = true;
+  try { const s = await soundOf(e); router.push({ path: '/sand', query: { peak: loudestOfPcm(s.pcm, s.fs).toFixed(1), from: title(e).slice(0, 24) } }); }
+  catch { say('这段声音取不到，沙画做不了。'); }
+  finally { sanding.value = false; }
+}
 const canWrite = computed(() => !!playingHere.value && playingHere.value.mine && playingHere.value.tier === 'real' && !playingHere.value.local && laters.value.length < 5);
 function beginLater() { writing.value = true; draft.value = ''; laterErr.value = ''; }
 async function stick() {
@@ -71,6 +81,7 @@ const n = (k) => all.value.filter((e) => e.tier === k).length;
     <p class="kicker" style="margin-top: 18px">{{ zone ? zone.name : '' }} · {{ place.b }}</p>
     <h1 class="h1">{{ place.name }}</h1>
     <p class="lede">{{ placeLede(pid) }}</p>
+    <p v-if="pid === 'XY04'" class="fine"><RouterLink to="/sand">在音乐厅，让唱盘唱一个音：沙画 →</RouterLink></p>
     <div v-if="sleeve" class="sleeve">
       <img :src="photoUrl(sleeve.id, 'full')" alt="这里的一张照片（来自社区）" loading="lazy">
       <span class="tier">来自社区</span>
@@ -80,6 +91,7 @@ const n = (k) => all.value.filter((e) => e.tier === k).length;
       <p class="h3">正在放</p>
       <p class="now-title show">{{ title(playingHere) }}</p>
       <EchoBand />
+      <button type="button" class="link fine" :disabled="sanding" @click="toSand(playingHere)">{{ sanding ? '在量这段声音……' : '拿这段最响的那个音做一幅沙画 →' }}</button>
       <div v-if="playingHere.tier !== 'archival'" class="row" style="margin-top: 12px">
         <button type="button" class="btn small" :class="{ on: playingHere.heardByMe }" @click="toggleHeard(playingHere)">我也听过{{ playingHere.heard ? ` · ${playingHere.heard}` : '' }}</button>
         <button type="button" class="btn small ghost" :aria-pressed="isFav(playingHere)" @click="toggleFav(playingHere)">{{ isFav(playingHere) ? '已收藏' : '收藏' }}</button>

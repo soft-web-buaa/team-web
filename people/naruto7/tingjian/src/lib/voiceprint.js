@@ -74,6 +74,28 @@ export function paint(canvas, m, { W = 520, H = 150, ink = '#1B2430', gold = '#E
 }
 
 /** 给人读的几行：数和质量。 */
+// 最响的频率：整段功率谱加起来，在 lo–hi 里取最高的那一格，再用左右两格抛物线插值。
+// 沙画页拿它落到最近的振型上；lo–hi 是板能唱的那一段（134 Hz 那个振型起，4 kHz 以内）
+export function loudestHz(frames, fs, fftSize, lo = 120, hi = 4000) {
+  const sum = new Float64Array(fftSize / 2 + 1);
+  for (const f of frames) for (let k = 0; k < sum.length; k++) sum[k] += f[k];
+  return argPeak(sum, fs / fftSize, lo, hi);
+}
+// 只要最响的频率时不留帧，边算边加（地点页给正在放的那段做沙画）
+export function loudestOfPcm(pcm, fs, lo = 120, hi = 4000) {
+  const fftSize = STFT_DEFAULTS.fftSize, st = new StreamingSTFT(fs, { fftSize }), sum = new Float64Array(fftSize / 2 + 1);
+  st.push(pcm, (f) => { for (let k = 0; k < sum.length; k++) sum[k] += f[k]; });
+  return argPeak(sum, fs / fftSize, lo, hi);
+}
+function argPeak(sum, binHz, lo, hi) {
+  const k0 = Math.max(1, Math.floor(lo / binHz)), k1 = Math.min(sum.length - 2, Math.ceil(hi / binHz));
+  let best = k0;
+  for (let k = k0; k <= k1; k++) if (sum[k] > sum[best]) best = k;
+  if (!(sum[best] > 0)) return 0;
+  const a = sum[best - 1], b = sum[best], c = sum[best + 1], d = a - 2 * b + c;
+  return (best + (d < 0 ? (0.5 * (a - c)) / d : 0)) * binHz;
+}
+
 export function caption(m) {
   const q = m.q, why = describeQuality(q);
   const hz = m.centroidHz >= 1000 ? `${(m.centroidHz / 1000).toFixed(1)} 千赫` : `${Math.round(m.centroidHz)} 赫`;
