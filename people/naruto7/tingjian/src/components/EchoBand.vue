@@ -19,6 +19,13 @@ const p = computed(() => Math.min(1, pos.value / sec.value));
 const active = computed(() => { let k = -1; list.value.forEach((x, i) => { if (x.t <= pos.value + 0.15 && pos.value - x.t < 1.8) k = i; }); return k; });
 watch(active, (k) => stage.setEchoActive(k));
 const now = computed(() => (active.value >= 0 ? list.value[active.value] : null));
+// 疏密带（学 SoundCloud 时间轴上的评论）：每一句在它那一秒左右摊开两格，叠起来越深，这一段钉的话越多
+const dens = computed(() => {
+  const N = 48, a = new Array(N).fill(0);
+  for (const x of list.value) { const c = (x.t / sec.value) * N; for (let k = Math.floor(c) - 2; k <= Math.floor(c) + 2; k++) if (k >= 0 && k < N) a[k] += Math.exp(-((k + 0.5 - c) ** 2) / 2); }
+  const mx = Math.max(1.6, ...a);
+  return a.map((v) => v / mx);
+});
 
 const open = ref(false), at = ref(0), text = ref(''), err = ref(''), busy = ref(false), photo = ref(null), consent = ref(false), all = ref(false);
 function begin() { open.value = true; at.value = Math.round(Math.min(sec.value, pos.value) * 10) / 10; text.value = ''; err.value = ''; photo.value = null; consent.value = false; }
@@ -55,6 +62,7 @@ const src = (x) => (x.photo && x.photo.id ? photoUrl(x.photo.id, 'thumb') : null
         :aria-label="`${x.t.toFixed(1)} 秒：${x.text}`" @click="seekTo(x)"></button>
       <i v-if="open" class="aim" :style="{ left: `${((at / sec) * 100).toFixed(2)}%` }" aria-hidden="true"></i>
     </div>
+    <div v-if="list.length" class="dens" aria-hidden="true"><i v-for="(v, k) in dens" :key="k" :style="{ opacity: (0.06 + v * 0.94).toFixed(2) }"></i></div>
     <div class="say" aria-live="polite">
       <template v-if="now">
         <img v-if="src(now)" :src="src(now)" alt="" class="dev" width="56" height="42">
@@ -96,10 +104,13 @@ const src = (x) => (x.photo && x.photo.id ? photoUrl(x.photo.id, 'thumb') : null
 .track svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .off { fill: var(--hair); }
 .lit { fill: var(--ink); }
+.dens { display: flex; gap: 1px; height: 6px; margin: -10px 0 10px; }
+.dens i { flex: 1; border-radius: 1px; background: var(--ink-2); }
 .head { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--scope); }
-.pin { position: absolute; top: -10px; width: 14px; height: 76px; margin-left: -7px; border: 0; background: none; padding: 0; }
-.pin::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 0; width: 2px; background: var(--ink-2); opacity: .55; }
-.pin::after { content: ''; position: absolute; left: 2px; top: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
+/* 钉子的点按区 44 像素宽（原来 14，手机上点不中）；看得见的还是那根线和那颗头 */
+.pin { position: absolute; top: -10px; width: 44px; height: 76px; margin-left: -22px; border: 0; background: none; padding: 0; }
+.pin::before { content: ''; position: absolute; left: 21px; top: 8px; bottom: 0; width: 2px; background: var(--ink-2); opacity: .55; }
+.pin::after { content: ''; position: absolute; left: 17px; top: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
 .pin.ph::after { border-radius: 2px; }
 .pin.mine::after { background: var(--scope); border-color: var(--scope); }
 .pin.on::after { transform: scale(1.35); background: var(--ink); }

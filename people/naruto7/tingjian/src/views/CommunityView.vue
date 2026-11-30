@@ -19,8 +19,8 @@ import Compose from '../components/Compose.vue';
 import DataPanel from '../components/DataPanel.vue';
 import AlbumShelf from '../components/AlbumShelf.vue';
 import { playQueue, A, albumById, itemsOf } from '../lib/albums.js';
-import { L, countByPlace, isPublic, play, entryById, title, echoByline, refresh as refreshLib, whenText, byline } from '../lib/library.js';
-import { C, init, refresh, feed, topicById, topicCount, chains, scenes, sameSlot, moodTally, moodPlaces, heat, loadStats, ago } from '../lib/community.js';
+import { L, countByPlace, isPublic, play, entryById, title, echoByline, seedEchoList, refresh as refreshLib, whenText, byline } from '../lib/library.js';
+import { C, init, refresh, feed, weekly, topicById, topicCount, chains, scenes, sameSlot, moodTally, moodPlaces, heat, loadStats, ago } from '../lib/community.js';
 import { ui } from '../lib/ui.js';
 import { clock, cnHour, goHour } from '../lib/clock.js';
 import { hourColor } from '../lib/wave.js';
@@ -44,6 +44,8 @@ onBeforeUnmount(() => { clearInterval(timer); stage.setData(null); });
 const list = computed(() => { void C.version; return feed({ sort: sort.value, topic: topic.value }); });
 const curTopic = computed(() => (topic.value ? topicById(topic.value) : null));
 function onPosted(p) { writing.value = false; go({ post: p.id }); }
+const picks = computed(() => { void C.version; return weekly(); });
+const pickMeta = (p) => [p.placeId && L.placeById.get(p.placeId)?.name, ago(p.at)].filter(Boolean).join(' · ');
 
 // —— 话题 ——
 const topicsSorted = computed(() => { void C.version; return [...C.topics].map((t) => ({ ...t, n: topicCount(t.id) })).sort((a, b) => b.n - a.n || (a.preset === b.preset ? 0 : a.preset ? -1 : 1)); });
@@ -96,7 +98,21 @@ const gridMax = computed(() => Math.max(1, ...[...grid.value.values()].flat()));
 const pub = computed(() => { void L.version; return L.entries.filter((e) => isPublic(e) && e.tier !== 'archival'); });
 const seed = ref(0);
 const meet = computed(() => { void seed.value; const a = pub.value.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 4); });
-const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) })).filter((y) => y.e).slice(0, 12));
+// 每一句带一条细时间线：这句钉在这张的哪一秒（深），同一张上别人钉的（浅）。列表里的盘没解码，画不了真波形，只画位置
+const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) })).filter((y) => y.e).slice(0, 12).map((y) => {
+  const s = Math.max(1, y.e.seconds || 10), f = (t) => Math.min(1, Math.max(0, t / s));
+  return { ...y, at: f(y.x.t), others: L.feed.filter((z) => z.discId === y.x.discId && z.id !== y.x.id).map((z) => f(z.t)) };
+}));
+// 云上还一句都没有的时候，拿种子回声（标「示例」）摆几张：钉得多的在前，每张一行，时间线上是这张上的每一句
+const seedFeed = computed(() => {
+  void L.version; void L.hidden;
+  const by = new Map();
+  for (const x of seedEchoList()) { const e = entryById(x.discId); if (e) (by.get(e.id) || by.set(e.id, { e, list: [] }).get(e.id)).list.push(x); }
+  return [...by.values()].sort((a, b) => b.list.length - a.list.length).slice(0, 5).map((g) => {
+    const s = Math.max(1, g.e.seconds || 10), list = g.list.sort((a, b) => a.t - b.t);
+    return { ...g, list, at: list.map((x) => Math.min(1, x.t / s)) };
+  });
+});
 </script>
 
 <template>
@@ -105,12 +121,14 @@ const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) }
       <PostThread :id="postId" @back="go({ tab: 'square', ...(topic ? { topic } : {}) })" @topic="(t) => go({ topic: t })" @relay="writing = true; go({})" />
     </template>
     <template v-else>
+      <header class="hd">
       <p class="kicker">众人 · {{ C.demo.length + C.posts.length }} 帖 · {{ pub.length }} 张公开的盘</p>
       <h1 class="h1">{{ curTopic ? `#${curTopic.name}` : view === 'data' ? '校园的声音长什么样' : '别人听见了什么' }}</h1>
       <div class="seg" role="tablist" aria-label="地图">
         <button type="button" role="tab" :aria-selected="view === 'plain'" :class="{ on: view === 'plain' }" @click="go({ tab: tab === 'board' ? 'square' : tab })">原始地图</button>
         <button type="button" role="tab" :aria-selected="view === 'data'" :class="{ on: view === 'data' }" @click="go({ map: 'data' })">数据地图</button>
       </div>
+      </header>
       <DataPanel v-if="view === 'data'" />
       <template v-else>
       <p v-if="curTopic" class="lede">{{ curTopic.intro || '用户建的话题。' }} <button type="button" class="link fine" @click="go({})">回到全部</button></p>
@@ -132,6 +150,19 @@ const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) }
           <p class="h3">真刻的 · {{ realRecent.length }} 张<button v-if="realScenes.length" type="button" class="link fine tap" style="margin-left: 10px" @click="go({ tab: 'scene' })">{{ realScenes.length }} 场多机位 →</button></p>
           <ol class="discs"><DiscRow v-for="e in realRecent.slice(0, 3)" :key="e.id" :e="e" /></ol>
         </div>
+        <section v-if="!topic && picks.length" class="picks" aria-label="本周精华">
+          <p class="h3">本周精华 · 组里挑的</p>
+          <ol>
+            <li v-for="(x, i) in picks" :key="x.post.id">
+              <button type="button" class="pick" @click="go({ post: x.post.id })">
+                <b class="no">{{ i + 1 }}</b>
+                <span class="q">{{ x.post.text }}</span>
+                <span v-if="x.why" class="why">{{ x.why }}</span>
+                <span class="m">{{ pickMeta(x.post) }}<i v-if="x.post.demo" class="tier">示例</i></span>
+              </button>
+            </li>
+          </ol>
+        </section>
         <p v-if="C.online === false" class="fine">连不上云：现在看到的是示例帖，发帖和回复要等连上。</p>
         <PostCard v-for="p in list" :key="p.id" :post="p" @open="(x) => go({ post: x.id })" @topic="(t) => go({ topic: t })" />
         <p v-if="!list.length" class="fine" style="margin-top: 16px">这个话题下还没有帖子。写第一帖。</p>
@@ -229,11 +260,24 @@ const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) }
           <li v-for="y in echoFeed" :key="y.x.id">
             <button type="button" class="say" @click="play(y.e, { seek: Math.max(0, y.x.t - 0.4) })">
               <span class="q">「{{ y.x.text }}」</span>
+              <span class="pos" aria-hidden="true"><i v-for="(o, k) in y.others" :key="k" :style="{ left: `${(o * 100).toFixed(1)}%` }"></i><b :style="{ left: `${(y.at * 100).toFixed(1)}%` }"></b></span>
               <span class="m">钉在 {{ y.e.place }} · {{ title(y.e) }} 的第 {{ y.x.t.toFixed(1) }} 秒{{ echoByline(y.x) ? ` · ${echoByline(y.x)}` : '' }}</span>
             </button>
           </li>
         </ol>
         <p v-else class="fine">{{ L.online === false ? '连不上云，看不到别人刚说的话。' : '还没有人钉过话。放一张，在你想说话的那一秒钉一句。' }}</p>
+        <template v-if="!echoFeed.length && seedFeed.length">
+          <p class="h3">钉在盘上的话 · 示例</p>
+          <ol class="echo-feed">
+            <li v-for="g in seedFeed" :key="g.e.id">
+              <button type="button" class="say" @click="play(g.e, { seek: Math.max(0, g.list[0].t - 0.4) })">
+                <span class="q">「{{ g.list[0].text }}」</span>
+                <span class="pos" aria-hidden="true"><i v-for="(o, k) in g.at.slice(1)" :key="k" :style="{ left: `${(o * 100).toFixed(1)}%` }"></i><b :style="{ left: `${(g.at[0] * 100).toFixed(1)}%` }"></b></span>
+                <span class="m">{{ g.e.place }} · {{ title(g.e) }} · 钉着 {{ g.list.length }} 句<i class="tier">示例</i></span>
+              </button>
+            </li>
+          </ol>
+        </template>
         <p class="h3">随手遇见 <button type="button" class="link fine" @click="seed++">换一批</button></p>
         <p class="fine" style="margin-top: -4px">纯随机，没有推荐算法。</p>
         <ol class="discs"><DiscRow v-for="e in meet" :key="e.id" :e="e" /></ol>
@@ -255,7 +299,18 @@ const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) }
 .tab.on { color: var(--ink); }
 .tab.on::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: -1px; height: 2px; background: var(--ink); }
 .tab.on::before { content: ''; position: absolute; left: 50%; bottom: -4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--scope); }
-.bar { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 6px; }
+.bar { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 8px; }
+.bar .row { gap: 6px; }
+.say .m .tier { margin-left: 6px; vertical-align: 1px; }
+/* 手机：标题和地图开关并一行，抽屉拉到一半时能看到页头下面的东西；排序条按得到 */
+@media (max-width: 760px) {
+  .hd { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; margin: 0 0 4px; }
+  .hd .kicker { grid-column: 1 / -1; margin: 0 0 4px; }
+  .hd .h1 { font-size: 25px; margin: 0; }
+  .hd .seg { margin: 0; }
+  .hd .seg button { min-height: 38px; padding: 0 11px; font-size: 13px; letter-spacing: .02em; }
+  .bar .chip, .bar .btn.small { height: 40px; padding: 0 15px; }
+}
 .topic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .topic { display: grid; gap: 4px; padding: 12px; border-radius: 4px; border: 1px solid var(--hair); background: var(--wash); text-align: left; transition: border-color .16s, background-color .16s, transform .16s var(--ease); }
 .topic b { font-size: 16px; }
@@ -301,6 +356,20 @@ const echoFeed = computed(() => L.feed.map((x) => ({ x, e: entryById(x.discId) }
 .say:hover { background: var(--wash); }
 .say .q { font: 17px/1.55 var(--f-show); display: block; }
 .say .m { font-size: 12px; color: var(--ink-2); }
+.say .pos { position: relative; display: block; height: 10px; margin: 6px 0 4px; }
+.say .pos::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 2px; border-radius: 1px; background: var(--hair); }
+.say .pos i { position: absolute; top: 2px; width: 2px; height: 6px; margin-left: -1px; background: var(--line); }
+.say .pos b { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
+/* 本周精华 */
+.picks ol { list-style: none; padding: 0; margin: 0; border: 1px solid var(--hair); border-radius: 6px; background-color: var(--wash); background-image: var(--grain); overflow: hidden; }
+.picks li + li { border-top: 1px solid var(--hair); }
+.pick { display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; row-gap: 4px; width: 100%; padding: 14px 14px 12px 10px; border: 0; background: none; text-align: left; transition: background-color .16s; }
+.pick:hover { background: color-mix(in srgb, var(--wash) 50%, var(--paper)); }
+.pick .no { grid-row: span 3; align-self: start; font: 600 20px/1.2 var(--f-show); color: var(--ink); text-align: center; }
+.pick .no::after { content: ''; display: block; width: 10px; height: 2px; margin: 5px auto 0; background: var(--scope); }
+.pick .q { font: 16px/1.6 var(--f-show); color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pick .why { font-size: 13px; line-height: 1.55; color: var(--ink); opacity: .82; }
+.pick .m { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
 .sets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .set { display: flex; justify-content: space-between; align-items: baseline; padding: 12px; border-radius: 4px; border: 1px solid var(--hair); background: var(--wash); text-align: left; transition: border-color .16s; }
 .set b { font-size: 16px; }

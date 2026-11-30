@@ -469,6 +469,7 @@ await p.click('.band form button[type=submit]');
 await sleep(2500);
 const ec = await p.evaluate(async (id) => (await (await fetch(`/api/discs/${id}/echoes`)).json()).echoes, discId);
 t('钉一句话：云上有', ec.length === 1 && ec[0].text === '这一秒是第一个音');
+t('回声带：波形下面有疏密带，钉子的点按区 44 像素宽', await p.evaluate(() => { const pins = [...document.querySelectorAll('.band .pin')]; return document.querySelectorAll('.band .dens i').length === 48 && pins.length >= 1 && pins.every((b) => Math.round(b.getBoundingClientRect().width) === 44); }));
 await p.screenshot({ path: path.join(out, 'a-place.png') });
 
 // —— 6b. 后来：刻下以后，在盘旁边补一句（原声不动）——
@@ -514,6 +515,7 @@ console.log('— 社区');
 await go(p, '?h=19#/community');
 await until(p, () => document.querySelectorAll('.paper .post').length >= 10, null, 30000);
 t('广场：示例帖都在（标「示例」）', (await p.$$('.paper .post')).length >= 12 && (await text(p, '.paper .post .tier')) === '示例');
+t('广场：本周精华三条，第一条是 picks.json 挑的', (await p.$$('.paper .picks .pick')).length === 3 && (await text(p, '.paper .picks .pick .q')).startsWith('晨兴音乐厅散场'));
 await p.click('.paper .bar .btn');
 await p.waitForSelector('.compose textarea');
 await p.type('.compose textarea', '图书馆三楼的空调声，比闭馆广播还准时。');

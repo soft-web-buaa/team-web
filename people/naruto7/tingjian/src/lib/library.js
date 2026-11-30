@@ -292,6 +292,8 @@ export async function shuffle(pool) {
 // ====================================================================================
 // 回声：钉在一张声片某一秒的一句话
 // ====================================================================================
+/** 种子回声（public/data/echo-seed.json，标「示例」）：社区「声音」页在云上一句都还没有的时候拿它垫底。 */
+export const seedEchoList = () => seedEchoes.filter((x) => !L.hidden.includes(x.id));
 export function echoesOf(id) {
   if (!id) return [];
   const cloudList = L.echoes[id] || [];

@@ -15,6 +15,7 @@ export const C = reactive({
   posts: [],            // 云上的帖子（自带 replies / hug / same / my）
   counts: {},           // 示例帖在云上收到的回复数与反应
   stats: null, online: null, version: 0,
+  picks: [],            // 本周精华：public/data/picks.json 里组里挑的帖子编号和推荐语
 });
 const rid = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 const zero = () => ({ replies: 0, hug: 0, same: 0, my: [] });
@@ -33,6 +34,7 @@ async function loadDemo() {
       C.demo = j.posts.map((p) => ({ ...p, demo: true, author: { grade: p.grade }, topics: p.topics || [] }));
       C.demoReplies = j.replies.map((r) => ({ ...r, demo: true, author: { grade: r.grade }, parentId: r.parentId || null }));
     } catch { C.demo = []; C.demoReplies = []; }
+    try { C.picks = ((await fetch(`${BASE}data/picks.json`).then((r) => r.json())).posts || []).filter((x) => x && x.id); } catch { C.picks = []; }
     C.ready = true;
   }
 }
@@ -68,6 +70,18 @@ export function feed({ sort = 'new', topic = null, place = null } = {}) {
   if (place) a = a.filter((p) => p.placeId === place);
   const score = (p) => { const c = countsOf(p); return (c.replies * 4 + c.same * 2 + c.hug + 1) / (1 + (Date.now() - T(p.at)) / 86400000); };
   return a.sort(sort === 'hot' ? (x, y) => score(y) - score(x) : (x, y) => T(y.at) - T(x.at));
+}
+/** 本周精华（学豆瓣小组的精华区）：组里在 picks.json 挑的三条，配一句推荐语；挑不满三条，拿近 7 天热门的真帖补（补的没有推荐语）。
+ *  不进计数、不改排序，广场下面的帖子流照旧。 */
+export function weekly(n = 3) {
+  const by = new Map(allPosts().filter((p) => !p.held).map((p) => [p.id, p]));
+  const out = C.picks.map((x) => (by.has(x.id) ? { post: by.get(x.id), why: x.why || '' } : null)).filter(Boolean).slice(0, n);
+  const have = new Set(out.map((x) => x.post.id));
+  for (const p of feed({ sort: 'hot' })) {
+    if (out.length >= n) break;
+    if (!p.demo && !p.held && !have.has(p.id) && Date.now() - T(p.at) < 7 * 86400000) out.push({ post: p, why: '' });
+  }
+  return out;
 }
 export function ago(at) {
   const d = (Date.now() - T(at)) / 1000;
