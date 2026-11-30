@@ -1,0 +1,31 @@
+{
+ "repo": "github.com/soft-web-buaa/team-web",
+ "origin_main": "43016f5929a3e516686a24e478b2a3b0c5a22501",
+ "local_main": "377e78d3912d4277d402e8b9a1b90b5691ef3f3c",
+ "worktree_head": "43016f5929a3e516686a24e478b2a3b0c5a22501",
+ "commits_all_refs": 146,
+ "commits_origin_main": 145,
+ "merges_all_refs": 26,
+ "branches_local_remote": 16,
+ "prs": 34,
+ "tracked_files": 891,
+ "tracked_by_topdir": {
+  "people": 856,
+  "docs": 24,
+  "(root)": 5,
+  "AIfeedback": 4,
+  ".github": 2
+ },
+ "authors": {
+  "naruto7": 122,
+  "Confused-Tree": 11,
+  "Sh1yuhang2008": 7,
+  "huangtlstar": 3,
+  "ltn5801": 2,
+  "FANTH0M6": 1
+ },
+ "date_first": "2026-11-20",
+ "date_last": "2026-11-30",
+ "origin_main_ins": 130945,
+ "origin_main_del": 12898
+}
