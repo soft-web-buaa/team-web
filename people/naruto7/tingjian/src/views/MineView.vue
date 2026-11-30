@@ -1,7 +1,7 @@
 <script setup>
 // 我的（我）：我留下了什么、谁回应了我。结构学黄泰霖原型的「我的」（我的地图、收藏馆、收件箱），加上刻声卡与心事盘。
 // 舞台上：只有我的盘亮成示波黄，别人的褪成灰。
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
 import Paper from '../components/Paper.vue';
 import DiscRow from '../components/DiscRow.vue';
 import RingWood from '../components/RingWood.vue';
@@ -9,14 +9,15 @@ import PostCard from '../components/PostCard.vue';
 import AlbumShelf from '../components/AlbumShelf.vue';
 import CardSlip from '../components/CardSlip.vue';
 import SealMark from '../components/SealMark.vue';
-import { S, probe, pushSig, leave } from '../lib/seal.js';
+import { S, WHY, probe, pushSig, leave, ask } from '../lib/seal.js';
 import { A, refreshAlbums } from '../lib/albums.js';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { C, init as initCommunity } from '../lib/community.js';
 import { L, unread, markRead, entryById, play, signature, setSignature, exportCard, importCard, deleteDisc, refresh, title, say, atPlace, laterOf } from '../lib/library.js';
 
-const router = useRouter();
+const router = useRouter(), route = useRoute();
 const tab = ref('discs');
+watch(() => route.query.card, (v) => { if (v) tab.value = 'card'; }, { immediate: true });   // 顶栏的章、「去盖章」带着 ?card= 过来
 const mine = computed(() => { void L.version; return L.entries.filter((e) => e.mine).slice().reverse(); });
 const favs = computed(() => L.me.favs.map(entryById).filter(Boolean));
 const inboxAll = computed(() => L.me.inbox.map((x) => ({ ...x, e: x.discId ? entryById(x.discId) : null, fresh: x.at > (L.readAt || '') })).filter((x) => x.e || x.postId || x.albumId));
@@ -78,7 +79,7 @@ if (new URLSearchParams(location.hash.split('?')[1] || '').get('album')) tab.val
   <Paper label="我的">
     <p class="kicker">我 · {{ L.identity && signature(L.identity) !== '未落款' ? signature(L.identity) : '还没落款' }}<SealMark v-if="S.account" class="kseal" :size="17" /></p>
     <h1 class="h1">{{ mine.length ? `${mine.length} 张，${places} 个地方，${sems} 个学期` : '还没有刻过' }}</h1>
-    <p class="lede">{{ mine.length ? '左边的校园里，黄色的盘是你的。' : '按住下面那颗钮，十秒就够。地点、一句话、落款都可以刻完再补。' }}<template v-if="mine.length && !S.account && S.open"> 这些盘现在认的是这台设备；在<button type="button" class="link" @click="tab = 'card'">刻声卡</button>上用学号盖个章，换了手机也认得回来。</template></p>
+    <p class="lede">{{ mine.length ? '左边的校园里，黄色的盘是你的。' : '按住下面那颗钮，十秒就够。地点、一句话、落款都可以刻完再补。' }}<template v-if="mine.length && !S.account && S.open"> 这些盘现在认的是这台设备；在<button type="button" class="link" @click="ask()">刻声卡</button>上用学号盖个章，换了手机也认得回来。</template></p>
 
     <div class="row" role="tablist" aria-label="我的">
       <button v-for="t in [['discs', '我刻的'], ['shelf', '唱片架'], ['favs', `收藏 ${favs.length || ''}`], ['posts', `我的帖子 ${myPosts.length || ''}`], ['albums', `共建 ${together || ''}`], ['inbox', unread() ? `回应我的 · ${unread()} 新` : `回应我的 ${inboxAll.length || ''}`], ['card', '刻声卡']]" :key="t[0]" type="button" role="tab" class="chip" :class="{ on: tab === t[0] }" :aria-selected="tab === t[0]" @click="tab = t[0]">{{ t[1] }}</button>
@@ -160,17 +161,21 @@ if (new URLSearchParams(location.hash.split('?')[1] || '').get('album')) tab.val
         <div class="row"><button type="submit" class="btn small">好了</button><button type="button" class="btn small ghost" @click="editing = false">算了</button></div>
       </form>
       <template v-if="S.account">
+        <p class="h3">换设备</p>
+        <p class="fine">在新设备上打开听见校园，用同一个学号再盖一次章：盘、帖子、收藏、合辑都认得回来，不用导出。</p>
         <p class="h3">这台设备</p>
-        <p class="fine">盖过章的卡，换设备时用学号再盖一次就认得回来，不用导出。退出之后，这台设备换一张空卡，不再认得你的盘；盘都还在你的学号名下。</p>
+        <p class="fine">退出之后，这台设备换一张空卡，不再认得你的盘；盘都还在你的学号名下。</p>
         <button type="button" class="btn small ghost" @click="out">{{ leaving ? '再点一次，退出这台设备' : '退出这台设备' }}</button>
       </template>
       <template v-else>
-        <p class="h3">不盖章也行</p>
-        <p class="fine">不盖章就没有注册、没有密码。卡号只在这台设备上，云上只存它算出来的一串摘要，用来认出「这些盘是你的」。换设备时导出、在新设备上导入。卡丢了，盘还在，只是认不回来。</p>
+        <p class="h3">换设备</p>
+        <p class="fine"><template v-if="S.open">最省事的是在上面的卡上用学号盖个章，新设备上再盖一次就认得回来。</template>不盖章的话：在这台导出刻声卡，到新设备上导入。卡丢了，盘还在，只是认不回来。</p>
         <div class="row">
           <button type="button" class="btn small ghost" :disabled="!L.identity" @click="download">导出刻声卡</button>
           <label class="btn small ghost">导入刻声卡<input type="file" accept=".json,application/json" class="sr-only" @change="pickCard"></label>
         </div>
+        <p class="h3">不盖章也行</p>
+        <p class="fine">{{ WHY }}不盖章就没有注册、没有密码：卡号只在这台设备上，云上只存它算出来的一串摘要，用来认出「这些盘是你的」。</p>
       </template>
       <p class="h3">放在哪里</p>
       <p class="fine">云上：你刻的盘（声音和元数据）、钉的话、照片、收藏。盖了章的话，还有学号算出来的一串摘要（认人用）和打了码的学号（给你自己看）；学号原文、验证码都不存。这台设备上：刻声卡、还没发出去的、你隐藏的那几条。照片的拍摄地点在你的设备上就去掉了，服务端再剥一遍。只给自己的盘也存在云上，换设备还在，只有你听得到；删掉就是真删。</p>

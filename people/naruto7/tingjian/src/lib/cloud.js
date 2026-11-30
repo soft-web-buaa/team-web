@@ -1,6 +1,7 @@
 // 听见校园 · 云客户端。接口在 server/api.mjs；线上是 CloudBase 的 HTTP 云函数，本机是 vite 自带的 /api。
 // 地址：网址里的 ?api= > <meta name="tj-api"> > '/api'。
-// 返回值只有三种：{ ok: true, json } / { ok: false, offline: true }（连不上）/ { ok: false, status, error, code }（服务端明确拒绝，error 是一句人话）。
+// 返回值只有三种：{ ok: true, json } / { ok: false, offline: true }（连不上）/ { ok: false, status, error, code, wait }（服务端明确拒绝，error 是一句人话）。
+// 5xx 也算 offline（发件箱据此重发），但 status、error、code 照样带着：寄信失败这类话要原样给人看。
 // 身份：没盖章时是刻声卡算出的作者键（x-ks-key）；用学号盖过章，改带令牌（Authorization），作者键用账号的。
 import { loadIdentity, saveIdentity, authorKey } from '../kesheng/web/identity.js';
 
@@ -13,8 +14,10 @@ export function seal() {
 export function setSeal(s) { try { localStorage.setItem(SEAL, JSON.stringify(s)); } catch { /* 隐私模式：这一页有效 */ } cachedKey = s.key; cachedUid = null; }
 export function clearSeal() { try { localStorage.removeItem(SEAL); } catch { /* 无 */ } cachedKey = null; cachedUid = null; }
 /** 令牌过期或被退出时（服务端 401 code=session）通知一下界面。 */
-let onLost = null;
+let onLost = null, onNeed = null;
 export const whenSealLost = (fn) => { onLost = fn; };
+/** 这张卡盖过章、这台设备上却没带章（服务端 401 code=sealed）：写不进去，要用学号再盖一次。 */
+export const whenSealNeeded = (fn) => { onNeed = fn; };
 export function apiBase() {
   const q = new URLSearchParams(location.search).get('api');
   const m = document.querySelector('meta[name="tj-api"]');
@@ -51,8 +54,10 @@ export async function request(method, path, body = null, { timeout = 9000, creat
     const json = await res.json();
     if (res.ok && json && json.ok) return { ok: true, json, status: res.status };
     if (res.status === 401 && json && json.code === 'session' && s) { clearSeal(); if (onLost) onLost(json.error); }
-    if (res.status >= 500 || res.status === 429) return { ok: false, offline: res.status >= 500, status: res.status, error: (json && json.error) || '服务暂时不可用，稍后再试。' };
-    return { ok: false, status: res.status, code: json && json.code, error: (json && json.error) || '没有成功，再试一次。' };
+    if (res.status === 401 && json && json.code === 'sealed' && onNeed) onNeed(json.error);
+    const why = { status: res.status, code: (json && json.code) || '', wait: (json && json.wait) || 0 };
+    if (res.status >= 500 || res.status === 429) return { ok: false, offline: res.status >= 500, ...why, error: (json && json.error) || '服务暂时不可用，稍后再试。' };
+    return { ok: false, ...why, error: (json && json.error) || '没有成功，再试一次。' };
   } catch {
     return { ok: false, offline: true };
   } finally {

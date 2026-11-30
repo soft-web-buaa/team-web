@@ -1,6 +1,8 @@
 // 听见校园 · 学号登记：给刻声卡盖一个北航的章（DESIGN.md §7c）。
 //   POST /api/auth/code    { sid }          往 学号@buaa.edu.cn 寄六位验证码
 //   POST /api/auth/verify  { sid, code }    验对了发一张会话令牌；这台设备上匿名留下的一并认到名下
+// 失败都带 code，前端按它分开接：off 没开 / sid 学号不对 / busy 这个网络寄太多 / wait 刚寄过（带 wait 秒）/ daily 今天够了 /
+//   mail-setup 信箱没配好 / mail-later 这次没寄出去 / expired 过期或用过 / wrong 错码（带 left）/ tries 错满。
 // 不碰统一认证密码。云上只存：学号的 HMAC（认人）、打码的学号（给本人看）、验证码的 HMAC、令牌的 SHA-256。
 // 账号的作者键沿用刻声卡算出来的那一串：盘、帖子、收藏上记的 key 不用改，只是从此要带令牌才写得进去。
 import crypto from 'node:crypto';
@@ -34,21 +36,21 @@ export function createAuth({ store, now, secret, mailer = null, devCodes = false
   }
 
   async function sendCode(raw, ip = '') {
-    if (!mailer) return fail(503, '学号登记暂时没开，过一阵再来。');
+    if (!mailer) return fail(503, '学号登记暂时没开，过一阵再来。', { code: 'off' });
     const sid = normSid(raw);
-    if (!SID_RE.test(sid)) return fail(400, '学号的样子不对：本科是 8 位数字，研究生是 SY、ZY、BY 加数字。');
+    if (!SID_RE.test(sid)) return fail(400, '学号的样子不对：本科是 8 位数字，研究生是 SY、ZY、BY 加数字。', { code: 'sid' });
     if (ip) {
       const t = now(), arr = (ipHits.get(ip) || []).filter((x) => t - x < 3600_000);
-      if (arr.length >= AUTH.perIpHour) return fail(429, '这个网络寄得太多了，过一小时再来。');
+      if (arr.length >= AUTH.perIpHour) return fail(429, '这个网络寄得太多了，过一小时再来。', { code: 'busy' });
       arr.push(t); ipHits.set(ip, arr);
     }
     const id = loginId(sid), prev = await store.get('logins', id);
     if (prev && prev.codeHash && now() - prev.sentAt < AUTH.resendMs) {   // 上一封还没用掉才要等；刚盖完章换台设备可以马上再寄
       const wait = Math.ceil((AUTH.resendMs - (now() - prev.sentAt)) / 1000);
-      return fail(429, `刚寄过，${wait} 秒后可以再寄。`, { wait });
+      return fail(429, `刚寄过，${wait} 秒后可以再寄。`, { code: 'wait', wait });
     }
     const n = prev && prev.day === day() ? prev.n : 0;
-    if (n >= AUTH.perSidDay) return fail(429, '今天给这个学号寄得够多了，明天再来。');
+    if (n >= AUTH.perSidDay) return fail(429, '今天给这个学号寄得够多了，明天再来。', { code: 'daily' });
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
     const to = `${sid}@${MAIL_DOMAIN}`;
     try { await mailer.send({ to, ...letter(maskSid(sid), code) }); }
@@ -57,24 +59,24 @@ export function createAuth({ store, now, secret, mailer = null, devCodes = false
       console.error(`寄验证码失败（${to}）：${why}`);
       // 配置类（授权码/发件地址/域名写错）不是等一会儿就能好，文案要说清楚，别让人白等
       const setup = /授权码|发件地址|找不到 SMTP|连不上 SMTP/.test(why);
-      return fail(502, setup ? '登记用的信箱没配好，暂时寄不出去。' : '邮件没寄出去，过一会儿再试。');
+      return fail(502, setup ? '登记用的信箱没配好，暂时寄不出去。' : '邮件没寄出去，过一会儿再试。', { code: setup ? 'mail-setup' : 'mail-later' });
     }
     // 字段名不能叫 code：云开发 PG 文档插件把文档里的 code 当错误码，doc().get() 会直接抛错（本地文件存储看不出来，上线才炸）。接口仍收 code。
     await store.put('logins', { id, codeHash: mac(`code:${sid}:${code}`), exp: now() + AUTH.codeTtl, tries: 0, sentAt: now(), day: day(), n: n + 1 });
-    return { to: `${maskSid(sid)}@${MAIL_DOMAIN}`, wait: AUTH.resendMs / 1000, ...(devCodes ? { devCode: code } : {}) };
+    return { to: `${maskSid(sid)}@${MAIL_DOMAIN}`, wait: AUTH.resendMs / 1000, ttl: AUTH.codeTtl / 1000, ...(devCodes ? { devCode: code } : {}) };
   }
 
   async function verify(raw, rawCode, deviceKey) {
     const sid = normSid(raw), code = String(rawCode ?? '').replace(/\D/g, '');
-    if (!SID_RE.test(sid)) return fail(400, '学号的样子不对。');
+    if (!SID_RE.test(sid)) return fail(400, '学号的样子不对。', { code: 'sid' });
     const id = loginId(sid), rec = await store.get('logins', id);
-    if (!rec || !rec.codeHash || now() > rec.exp) return fail(400, '验证码过期了，再寄一封。');
-    if (rec.tries >= AUTH.tries) return fail(429, '错的次数太多，再寄一封新的。');
+    if (!rec || !rec.codeHash || now() > rec.exp) return fail(400, '验证码过期了，再寄一封。', { code: 'expired' });
+    if (rec.tries >= AUTH.tries) return fail(429, '错的次数太多，再寄一封新的。', { code: 'tries' });
     const want = Buffer.from(rec.codeHash, 'hex'), got = Buffer.from(mac(`code:${sid}:${code}`), 'hex');
     if (code.length !== 6 || !crypto.timingSafeEqual(want, got)) {
       await store.put('logins', { ...rec, tries: rec.tries + 1 });
       const left = AUTH.tries - rec.tries - 1;
-      return fail(400, left ? `验证码不对，还能再试 ${left} 次。` : '验证码不对。再寄一封新的吧。');
+      return fail(400, left ? `验证码不对，还能再试 ${left} 次。` : '验证码不对。再寄一封新的吧。', { code: left ? 'wrong' : 'tries', left });
     }
     await store.put('logins', { ...rec, codeHash: null });                   // 一码一用
     const aid = acctId(sid);

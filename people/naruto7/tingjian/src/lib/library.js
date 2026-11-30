@@ -471,7 +471,7 @@ export async function flush() {
         if (item.photo && !item.photoDone) {
           const p = await cloud.request('POST', '/photos', { id: item.photo.id, placeId: item.photo.placeId, consent: { version: CONSENT_VERSION, noIdentifiable: true }, thumb: item.photo.thumb, full: item.photo.full }, { timeout: 25000, create: true });
           if (p.ok) { item.photoDone = true; await outbox.put(item); }
-          else if (p.offline || p.status === 429) break;
+          else if (p.offline || p.status === 429 || p.code === 'sealed' || p.code === 'session') break;
           else { item.state = 'rejected'; item.error = `照片：${p.error}`; await outbox.put(item); continue; }
         }
         r = await cloud.request('POST', '/echoes', { ...item.echo, photoId: item.photo ? item.photo.id : null }, { create: true });
@@ -485,6 +485,7 @@ export async function flush() {
       }
       if (r.offline) { L.online = false; break; }
       if (r.status === 429) break;
+      if (r.code === 'sealed' || r.code === 'session') break;   // 章的事：用学号盖好章再发（盖章后的 refresh 会再冲一次发件箱），别当成被拒
       item.state = 'rejected'; item.error = r.error;
       await outbox.put(item);
       const e = byId.get(item.id);

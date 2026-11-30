@@ -16,6 +16,8 @@ import Press from './components/Press.vue';
 import Screen from './components/Screen.vue';
 import RecordSheet from './components/RecordSheet.vue';
 import WalkCard from './components/WalkCard.vue';
+import SealChip from './components/SealChip.vue';
+import { S, ask } from './lib/seal.js';
 
 const route = useRoute(), router = useRouter();
 const cv = ref(null), lb = ref(null);
@@ -43,6 +45,8 @@ function applyMode() {
 }
 watch(() => route.fullPath, applyMode);
 watch(() => route.name, (n) => holdRadio(n !== 'home'));
+// 去刻声卡盖章（顶栏的章、「去盖章」提示）：带上第几次，停在「我的」别的页签时也会切过去
+watch(() => S.ask.n, (n) => router.push({ path: '/mine', query: { card: String(n) } }));
 
 stage.on('place', (pid) => router.push(`/place/${pid}`));
 stage.on('empty', () => { if (route.name === 'place') router.push('/'); });
@@ -99,7 +103,7 @@ onMounted(async () => {
         {{ n.label }}<i>{{ n.hint }}</i><b v-if="n.name === 'mine' && unread()" class="dot" :aria-label="`${unread()} 条新的回应`"></b>
       </RouterLink>
     </nav>
-    <ClockFace />
+    <div class="top-r"><SealChip /><ClockFace /></div>
   </header>
 
   <RouterView v-if="L.ready" v-slot="{ Component }">
@@ -115,5 +119,7 @@ onMounted(async () => {
   <RecordSheet v-if="!ui.screen && ui.take" />
 
   <Transition name="fade"><p v-if="L.toast" class="toast" role="status">{{ L.toast }}</p></Transition>
+  <!-- 要盖章才往下走（章过期了 / 这张卡盖过章、这台设备没带章）：不自己消失，点「去盖章」或叉掉 -->
+  <Transition name="fade"><p v-if="S.need && !ui.screen" class="toast need" role="alert">{{ S.need }}<button type="button" class="link" @click="ask()">去盖章</button><button type="button" class="x" aria-label="先不管" @click="S.need = ''">×</button></p></Transition>
   <Screen v-if="ui.screen" @enter="enter" />
 </template>
