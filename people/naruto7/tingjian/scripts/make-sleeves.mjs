@@ -15,7 +15,7 @@ const server = await preview({ preview: { port: 5196, host: '127.0.0.1' }, logLe
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage();
 await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); localStorage.setItem('tj-tier', JSON.stringify({ t: 'high', gpu: '' })); } catch { /* */ } });
+await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); localStorage.setItem('tj-tier', JSON.stringify({ v: 2, t: 'high', gpu: '' })); } catch { /* */ } });
 for (const id of ids) {
   await page.goto(`http://127.0.0.1:5196/?h=16.2&q=full#/place/${id}`, { waitUntil: 'load' });
   await page.waitForFunction((pid) => window.__stage && window.__stage.frames > 3 && window.__stage.heroLift(pid) !== null, { timeout: 90000 }, id);

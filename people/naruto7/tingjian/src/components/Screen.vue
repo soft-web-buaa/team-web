@@ -204,10 +204,10 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); if (lacquer) lacquer.stop(); 
   .leaf .w { font-size: 30px; }
   .leaf .line { font-size: 13px; letter-spacing: .12em; margin-top: 12px; max-height: none; }
   .leaf:nth-child(2) .line, .leaf:nth-child(3) .line { justify-self: center; margin-left: 0; margin-right: 0; }
-  /* 手机上四段字站在上半屏，纸和盘落到下半屏，谁也不压谁 */
+  /* 手机上四段字站在上半屏，漆卡和盘落到下半屏，谁也不压谁；卡和桌面那面漆圆光同色（字是纸色，卡用纸色字就没了，12-01 组长发现） */
   .screen { place-items: end center; padding-bottom: 18px; }
   .leaf .src { display: none; }
-  .center { padding: 22px 18px 16px; width: calc(100vw - 28px); max-width: none; border-radius: 18px; background: var(--paper); box-shadow: 0 18px 40px -20px rgb(0 0 0 / .6); }
+  .center { padding: 22px 18px 16px; width: calc(100vw - 28px); max-width: none; border-radius: 18px; background: rgb(7 8 12 / .94); box-shadow: inset 0 0 0 1px rgb(201 174 114 / .4), 0 18px 40px -20px rgb(0 0 0 / .6); }
   .sub { max-width: 19em; }
   .disc { width: 120px; height: 120px; }
   .main { font-size: 25px; margin-top: 14px; }

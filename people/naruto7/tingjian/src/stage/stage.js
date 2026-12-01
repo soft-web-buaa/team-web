@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { build, setTier, tier as tierNow, TIERS, RIN, ROUT, RP, PR, LAMP_PSI, TILE_TOP, LABEL_R, TAU, COL, WAVE_FS, WAVE_W, WAVE_H, EX } from './scene.js';
+import { build, setTier, fitDpr, tier as tierNow, TIERS, RIN, ROUT, RP, PR, LAMP_PSI, TILE_TOP, LABEL_R, TAU, COL, WAVE_FS, WAVE_W, WAVE_H, EX } from './scene.js';
 import { cutWhole, GrooveCutter, TURN, TEX_W, BANDS, R0, R1, PITCH, MAX_SEC } from '../kesheng/web/groove.js';
 import { semesterBands, bandLayout, bandAt } from '../kesheng/web/plan3d/bands.js';
 import { rigFor } from '../kesheng/web/plan3d/light-rig.js';
@@ -312,6 +312,9 @@ export const bands = () => S.bands.map((b) => ({ semester: b.semester, label: b.
 export function focusSemester(sem) { S.focusSem = sem; }
 /** 年轮的放法 A（唱片变星系）：校园沉进盘里，盘心让给星系（页面上一块圆的画布叠在盘心上，见 discScreen）。 */
 export function setSink(on) { S.sink = !!on; }
+// 手机上星空把唱机整个盖住时，唱机不画（省电；12-01 手机像素比提上去以后要紧）。掀开时从这一帧接着走，不补跳
+let covered = false;
+export function setCovered(on) { covered = !!on; lastNow = 0; }
 // —— 拍照（photo.js）：舞台停在这一刻，叠 N 帧成一张。返回 { canvas, px, n, ms }；拍的时候再按不理 ——
 let photo = null;
 export function takePhoto(o = {}) {
@@ -1192,7 +1195,8 @@ const quality = { samples: [], last: 0, after: Infinity, median: null, pinned: f
 const LADDER = ['low', 'mid', 'high'];
 let gpuName = '';
 const strongGpu = () => /NVIDIA|GeForce|RTX|Quadro|Radeon RX|Radeon Pro|Arc A|Apple M\d (Pro|Max|Ultra)/i.test(gpuName);
-function remember(t) { try { localStorage.setItem('tj-tier', JSON.stringify({ t, gpu: gpuName })); } catch { /* 隐私模式 */ } }
+// v: 2（12-01）：手机改从 mid 起、像素比按画面大小给，之前记下的档作废重测（手机原来都记成了 low）
+function remember(t) { try { localStorage.setItem('tj-tier', JSON.stringify({ v: 2, t, gpu: gpuName })); } catch { /* 隐私模式 */ } }
 function goTier(t) {
   shadowDirty = true;
   setTier(t); lite = t === 'low'; resizeNow = true;
@@ -1214,6 +1218,7 @@ function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!resizeNow && w === lastW && h === lastH) return;
   resizeNow = false; lastW = w; lastH = h;
+  fitDpr();
   G.renderer.setSize(w, h, false);
   G.composer.setSize(w, h);
   G.camera.aspect = w / h;
@@ -1304,7 +1309,7 @@ const dialRot = () => (clock.shown / 24) * TAU - LAMP_PSI - dialSpin + dialDrag;
 const dialHour = () => wrap(G.hand ? clock.shown : ((dialRot() + LAMP_PSI) / TAU) * 24);
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!visible) return;
+  if (!visible || covered) return;
   if (photo) { photo.step(); return; }   // 在拍：这一刻停住，帧交给 photo.js 叠
   frames++;
   const dt = Math.min(0.25, lastNow ? (now - lastNow) / 1000 : 0.016);   // 慢设备一帧很长：动画按真实时间走，不拖尾
@@ -1586,8 +1591,8 @@ export async function init(canvasNode, labelsNode, campus) {
   // 画质档：网址指定（不再自动降）> 本机记住的（同一块显卡）> 猜
   let t = { full: 'high', mid: 'mid', lite: 'low' }[q] || null;
   if (t) quality.pinned = true;
-  if (!t) { try { const m = JSON.parse(localStorage.getItem('tj-tier') || 'null'); if (m && m.gpu === gpuName && TIERS[m.t]) t = m.t; } catch { /* 没记过 */ } }
-  if (!t) t = /SwiftShader|llvmpipe|Software/i.test(gpuName) || matchMedia('(pointer: coarse)').matches ? 'low' : strongGpu() ? 'high' : 'mid';
+  if (!t) { try { const m = JSON.parse(localStorage.getItem('tj-tier') || 'null'); if (m && m.v === 2 && m.gpu === gpuName && TIERS[m.t]) t = m.t; } catch { /* 没记过 */ } }
+  if (!t) t = /SwiftShader|llvmpipe|Software/i.test(gpuName) ? 'low' : strongGpu() ? 'high' : 'mid';   // 手机也从 mid 起，慢了照样往下降（watchFrames）
   lite = t === 'low';
   // 建场景、编译着色器都在屏风后面做，分几步，每步之间把主线程让给屏风（盘在转、按钮要响应）
   const pause = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));

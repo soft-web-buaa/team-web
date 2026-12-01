@@ -10,6 +10,7 @@ import { clock, goHour, backToNow, fmtHour, cnHour, slotOfHour } from '../lib/cl
 import { hourColor } from '../lib/wave.js';
 import { bj } from '../lib/when.js';
 import * as stage from '../stage/stage.js';
+import { ui } from '../lib/ui.js';
 
 const scale = ref('day');
 const pub = computed(() => { void L.version; return L.entries.filter((e) => isPublic(e)); });
@@ -64,6 +65,8 @@ const gxList = computed(() => pub.value.filter((e) => e.tier !== 'archival'));
 const focusYear = computed(() => { if (!sem.value) return null; const m = /^(\d{4})/.exec(sem.value); return m ? Number(m[1]) : null; });
 const showGx = computed(() => scale.value === 'year');
 watch([showGx, place], ([on, pl]) => stage.setSink(on && pl === 'disc'), { immediate: true });
+// 手机上「左边星空」铺满唱机那一块（GalaxyCanvas 的 body.m2 那条），唱机这时不画
+watch([showGx, place, () => ui.narrow], ([on, pl, n]) => stage.setCovered(on && pl === 'left' && n && document.body.classList.contains('m2')), { immediate: true });
 // 唱片变星系：星系的画布每帧贴到盘心在屏幕上的那个圆上
 const discBox = ref(null);
 let discRaf = 0;
@@ -88,7 +91,7 @@ const otd = computed(() => {   // 往年今日：前后三天
 const era = computed(() => ERA.map((x) => ({ ...x, e: x.audio ? entryById(x.audio) : null })));
 const span = computed(() => today.getFullYear() - 1952);
 
-onBeforeUnmount(() => { stopTour(); stage.focusSemester(null); stage.setSink(false); cancelAnimationFrame(discRaf); });
+onBeforeUnmount(() => { stopTour(); stage.focusSemester(null); stage.setSink(false); stage.setCovered(false); cancelAnimationFrame(discRaf); });
 </script>
 
 <template>

@@ -74,5 +74,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .gx.disc { position: fixed; z-index: 5; left: 0; top: 0; width: 100px; height: 100px; aspect-ratio: auto; border-radius: 50%; background: transparent; }
 @media (max-width: 760px) {
   .gx.fixed { right: 0; bottom: 52vh; top: var(--top); }
+  /* 手机第二版：抽屉高度会变，星空一直铺到抽屉上沿（压进圆角下一点），把唱机整个换掉（12-01 组长：原来只盖住一半） */
+  :global(body.m2) .gx.fixed { bottom: calc(var(--sheet-h) - 24px); }
 }
 </style>

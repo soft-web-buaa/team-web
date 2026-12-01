@@ -112,9 +112,10 @@ function pickGrain() {
 .fibre.on { stroke: var(--ink); opacity: 1; stroke-width: 2; }
 .ring { fill: none; stroke: var(--hair); stroke-width: 1; }
 .ring.scar { stroke: var(--line); stroke-dasharray: 1 2.5; }
-.dot { stroke: var(--paper); stroke-width: .8; cursor: pointer; }
-.dot.mine { stroke: #E6BE3A; stroke-width: 1.8; }
-.dot.on { stroke: var(--ink); stroke-width: 1.8; }
+/* 点是录下那个钟点的天色：夜里的点和夜里的纸同是深蓝、白天浅黄的点和纸同是浅色，描一圈墨色细边才看得见（12-01） */
+.dot { stroke: var(--ink); stroke-opacity: .45; stroke-width: .8; cursor: pointer; }
+.dot.mine { stroke: #E6BE3A; stroke-opacity: 1; stroke-width: 1.8; }
+.dot.on { stroke: var(--ink); stroke-opacity: 1; stroke-width: 1.8; }
 .hand { stroke: #E6BE3A; stroke-width: 1.4; }
 .pith { fill: var(--paper); stroke: var(--line); stroke-width: 1; }
 </style>

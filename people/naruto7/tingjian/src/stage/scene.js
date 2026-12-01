@@ -189,6 +189,7 @@ const GrainShader = {
 //   high：像素比 ≤1.5、4× MSAA、环境光遮蔽、4096 阴影（独显）
 //   mid ：像素比 ≤1.25、无 MSAA、无环境光遮蔽、2048 阴影（核显：1440×900 下 50–60 帧；high 在同一台上只有 8–20 帧）
 //   low ：像素比 0.75、1024 阴影（软渲染、很弱的手机）
+//   像素比是 1440×900 上的值；画布小时按总像素折算往上提（dprOf，最多 2）：手机 390×844 上 low≈1.5、mid/high 到 2（12-01 组长：手机画质降得太多）
 export const TIERS = {
   high: { dpr: 1.5, msaa: 4, ao: true, shadow: 4096 },
   mid: { dpr: 1.25, msaa: 0, ao: false, shadow: 2048 },
@@ -215,7 +216,9 @@ function buildComposer(t) {
   composer.addPass(new OutputPass());
   composer.addPass(new ShaderPass(GrainShader));
 }
-const dprOf = (t) => Math.min(t.dpr, Math.max(0.75, devicePixelRatio || 1));
+const dprOf = (t) => { const a = canvasEl ? canvasEl.clientWidth * canvasEl.clientHeight : 0; return Math.min(2, Math.max(0.75, devicePixelRatio || 1), t.dpr * Math.max(1, Math.sqrt((1440 * 900) / (a || innerWidth * innerHeight)))); };
+/** 画布尺寸变了（转屏、窗口缩放）时按新尺寸重算像素比；stage.js 的 resize 先叫它 */
+export function fitDpr() { const p = dprOf(TIERS[tierNow]); if (Math.abs(p - renderer.getPixelRatio()) > 0.01) { renderer.setPixelRatio(p); composer.setPixelRatio(p); } }
 /** 换画质档（不重建场景）：像素比、MSAA、环境光遮蔽、阴影贴图。调用方负责之后重设尺寸。 */
 export function setTier(name) {
   const t = TIERS[name];
