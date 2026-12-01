@@ -474,9 +474,14 @@ function envelope(pcm, fs) {
 }
 
 /** 放一张盘：取声 → 刻进外圈 → 交给搓盘。e 需要 id、seconds，以及 synth / url / pcm 之一；label 是死蜡上刻的字。 */
+// 装盘以后装的为准：等声音（下载、解码）的时候又装了别的盘，这张到了也不上盘（12-01：开机装的那张真实录音从云上下得慢，
+//   电台先放上的史料或示意早到了，它晚到会把盘换掉，电台以为盘被人换了就关了）
+let loadSeq = 0;
 export async function load(e, { autoplay = true, label = '' } = {}) {
   endSwap();
+  const my = ++loadSeq;
   const snd = await audio.soundOf(e);
+  if (my !== loadSeq) return current;
   const { pcm, fs } = snd;
   const tex = snd.tex || (snd.tex = cutWhole(pcm, fs).tex);
   lastPlay = 0;
