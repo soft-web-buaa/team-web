@@ -36,7 +36,19 @@ export async function ensureCtx() {
 export const context = () => ctx;
 export const post = (m) => { if (player) player.port.postMessage(m); };
 
-/** 一张盘的声音：{ pcm, fs }。概念盘页面现场合成；史料与云上的盘取文件解码。 */
+// 三类声音响度差 10 dB 上下（12-01 量过：史料 −13…−17、真实录音 −20…−30、示意 −15…−30 dBFS），换一张就忽大忽小。
+//   放之前统一到 −21 dBFS 上下：最多提 6 dB，提上去超过 0.7 的峰软压住；padToTurns 补的零不算
+const TARGET = Math.pow(10, -21 / 20), MAXUP = 2;
+function level(pcm) {
+  let s = 0, n = 0;
+  for (let i = 0; i < pcm.length; i++) { const v = pcm[i]; if (v !== 0) { s += v * v; n++; } }
+  if (!n) return pcm;
+  const k = Math.min(MAXUP, TARGET / Math.sqrt(s / n));
+  if (Math.abs(k - 1) < 0.06) return pcm;
+  for (let i = 0; i < pcm.length; i++) { let v = pcm[i] * k; const a = Math.abs(v); if (a > 0.7) v = Math.sign(v) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); pcm[i] = v; }
+  return pcm;
+}
+/** 一张盘的声音：{ pcm, fs }。概念盘页面现场合成；史料与云上的盘取文件解码。响度统一过（level）。 */
 const cache = new Map();
 export async function soundOf(e) {
   if (cache.has(e.id)) return cache.get(e.id);
@@ -50,6 +62,7 @@ export async function soundOf(e) {
     const buf = await ctx.decodeAudioData(await res.arrayBuffer());
     out = { pcm: padToTurns(buf.getChannelData(0).slice(0, Math.round(MAX_SEC * buf.sampleRate)), buf.sampleRate), fs: buf.sampleRate };
   }
+  out.pcm = level(out.pcm);
   if (cache.size > 40) cache.delete(cache.keys().next().value);
   cache.set(e.id, out);
   return out;

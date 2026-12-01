@@ -11,6 +11,7 @@ import { hourColor } from '../lib/wave.js';
 import { bj } from '../lib/when.js';
 import * as stage from '../stage/stage.js';
 import { ui } from '../lib/ui.js';
+import { autoOk } from '../lib/radio.js';
 
 const scale = ref('day');
 const pub = computed(() => { void L.version; return L.entries.filter((e) => isPublic(e)); });
@@ -43,7 +44,7 @@ function tour() {
     h.value = t % 24;
     goHour(h.value, { source: 'pick', label: '播放一天', dur: 0 });
     const s = slotOfHour(h.value);
-    if (s !== lastSlot) { lastSlot = s; const e = near.value.find((x) => x.tier !== 'archival'); if (e) play(e, { hour: false }); }
+    if (s !== lastSlot) { lastSlot = s; const e = near.value.find((x) => x.tier === 'real') || near.value.find((x) => x.tier !== 'archival' && autoOk(x)); if (e) play(e, { hour: false }); }   // 有真实录音先放真的（12-01）
     dayTimer = requestAnimationFrame(step);
   };
   dayTimer = requestAnimationFrame(step);

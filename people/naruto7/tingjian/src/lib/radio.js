@@ -1,6 +1,9 @@
 // 听见校园 · 此刻电台（2026-11-29，组长：进站以后要自己响起来，但要有暂停，让用户自己选）。
 // 一张接一张放「此刻前后 45 分钟」里录下的声音：真实录音先放，史料其次，示意最后；这一次进站放过的先不重复。
 // 放完歇 6 秒再换下一张（声场散开、刻槽停稳）。前后 45 分钟里都没有录音时就安静着，不拿别的钟点的来凑，一分钟后再看一次。
+// 12-01 组长：自动放的尽量是真的、别放听不清的。史料没有钟点（hour 是空的），原来一张也进不了电台：算「钟点不详」，哪个钟点都能放；
+//   真实录音先放，没有了就史料和这个钟点的示意一张换一张（只放史料的话换到哪个钟点都一样）；换盘以后头一张是那个钟点的；
+//   示意里合成的人声嘈杂（没有字）和脚步（太轻）不进电台；史料里噪声底压过人声的 6 段也不进（ffmpeg astats 量的，平均电平减噪声底 < 2.5 dB）。手动点开照样能听。
 // 电台不拨整站的钟：放的就是此刻的声音，天色一直是此刻的。
 // 让开：用户自己放了别的（列表、那一晚、合辑、随手放）或者开始刻，电台就关掉；离开首页时放完手上这张就不再接下一张，回到首页接着放。
 import { reactive, watch } from 'vue';
@@ -17,9 +20,14 @@ const heard = new Set();
 let timer = 0, seq = 0, swapT = 0;
 const tuned = () => (R.at ?? clock.now);   // 电台调在哪个钟点：自己换过盘就是那个整点，不然跟着此刻
 const near = (e) => { const x = Math.abs(e.hour - tuned()) % 24; return Math.min(x, 24 - x); };
-const rank = (e) => (e.tier === 'real' ? 0 : e.tier === 'archival' ? 1 : 2);
-/** 此刻前后 45 分钟里能放的。 */
-export const pool = () => L.entries.filter((e) => e.hour != null && isPublic(e) && !e.locked && near(e) <= WIN);
+let lastAlt = 'archival';   // 上一张不是真实录音的那张是史料还是示意：下一张换另一种
+const rank = (e) => (e.tier === 'real' ? 0 : e.tier === lastAlt ? 2 : 1);
+const MUTE_SYNTH = new Set(['voice', 'move']);
+const MUTE_ARC = new Set(['arc-oral-ep5-004', 'arc-oly-o04', 'arc-oly-o03', 'arc-radio-r03', 'arc-oral-ep3-804', 'arc-oly-o06']);
+/** 能不能自己放（电台、播放一天）：真实录音都行；史料去掉噪声大的；示意去掉合成人声和脚步 */
+export const autoOk = (e) => e.tier === 'real' || (e.tier === 'archival' ? !MUTE_ARC.has(e.id) : !(e.synth && MUTE_SYNTH.has(e.synth.v)));
+/** 此刻前后 45 分钟里能放的，加上钟点不详的史料。 */
+export const pool = () => L.entries.filter((e) => isPublic(e) && !e.locked && autoOk(e) && (e.tier === 'archival' ? !!e.url : e.hour != null && near(e) <= WIN));
 function nextOne() {
   const all = pool();
   if (!all.length) return null;
@@ -38,6 +46,7 @@ async function step() {
   R.quiet = !e;
   if (!e) { R.phase = 'idle'; timer = setTimeout(step, 60000); return; }
   heard.add(e.id); R.id = e.id; R.hour = e.hour; R.phase = 'play';
+  if (e.tier !== 'real') lastAlt = e.tier;
   if (Q.list.length) stopQueue();
   // 先装盘不出声，装好了还轮得到它（没被暂停、没被关掉）再落针：装盘那一两百毫秒里按了暂停，就一声都不出
   await play(e, { hour: false, auto: false });
@@ -62,7 +71,7 @@ function follow(e, my) {
 export function startRadio() {
   R.on = true; R.paused = false;
   const c = stage.clip(), e = L.playing;
-  if (c && c.playing && e && e.id === c.id) { clearTimeout(timer); const my = ++seq; R.id = e.id; R.hour = e.hour; R.phase = 'play'; follow(e, my); return; }
+  if (c && c.playing && e && e.id === c.id) { clearTimeout(timer); const my = ++seq; heard.add(e.id); R.id = e.id; R.hour = e.hour; R.phase = 'play'; follow(e, my); return; }
   step();
 }
 export function stopRadio() { R.on = false; R.paused = false; R.quiet = false; R.phase = 'idle'; clearTimeout(timer); seq++; }
@@ -98,7 +107,7 @@ async function swapTo(h, { manual = false } = {}) {
     if (h === Math.floor(clock.now)) { R.at = null; backToNow(2400); }
     else { R.at = h; goHour(h, { source: 'pick', label: `换盘 · ${cnHour(h)}`, dur: 4800 }); }
   }
-  R.swapping = true; R.disc = h; R.phase = 'idle'; R.quiet = false;
+  R.swapping = true; R.disc = h; R.phase = 'idle'; R.quiet = false; lastAlt = 'archival';
   await stage.swapDisc(h);
   R.swapping = false;
   if (my !== seq) return;
