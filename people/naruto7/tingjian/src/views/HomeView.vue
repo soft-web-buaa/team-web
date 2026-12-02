@@ -66,6 +66,7 @@ function zoom() { close.value = !close.value; stage.zoomGroove(close.value); }
       <button type="button" class="btn small ghost" @click="shuffle()">随手放一张</button>
       <button type="button" class="btn small ghost" :aria-pressed="close" @click="zoom">{{ close ? '退回来' : '凑近看刻槽' }}</button>
     </div>
+    <p v-if="close" class="fine">刻槽一左一右的摆动，是照这段声音的真实波形刻的（每秒 8000 个点），跟真唱片一样，不是装饰纹。</p>
     <hr class="rule">
     <p class="fine">馆里 {{ c.total }} 张：{{ c.real }} 张真实录音，{{ c.archival }} 段史料，{{ c.concept }} 张示意（页面合成的声音，不算人数）。<RouterLink to="/about">数据从哪来</RouterLink></p>
   </Paper>
