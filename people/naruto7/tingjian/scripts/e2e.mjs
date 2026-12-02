@@ -27,7 +27,7 @@ let allow = null;   // 这一段预期会有的接口报错（错码 400、一�
 const t = (name, cond) => { if (cond) { pass++; console.log('通过  ', name); } else { fail++; console.log('不通过', name); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function open(ctx, url, { screen = false, w = 1440, h = 900 } = {}) {
+async function open(ctx, url, { screen = false, w = 1440, h = 900, coach = false } = {}) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(90000);
   page.setDefaultNavigationTimeout(90000);
@@ -37,6 +37,7 @@ async function open(ctx, url, { screen = false, w = 1440, h = 900 } = {}) {
   page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`));
   page.on('requestfailed', (r) => { if (!/favicon/.test(r.url())) problems.push(`[requestfailed] ${r.url()}`); });
   if (!screen) await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); } catch { /* */ } });
+  if (!coach) await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tj-guided', '1'); } catch { /* */ } });   // 第一次来的三步提示：只在专门那一段看
   await page.goto(base + url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__stage && window.__stage.frames > 2, { timeout: 60000 });
   return page;
@@ -181,7 +182,7 @@ if (sh) {
   const line = await text(p, '.polaroid .line');
   t(`拍立得：显影完，下面写着这一刻（${line}），叠了 ${await text(p, '.polaroid .meta')}`, dev && /月.*日.*时/.test(line));
   t('拍立得：有「存下来」和「收起」', !!(await p.$('.polaroid .btn:not(.ghost)')) && !!(await p.$('.polaroid .ghost')));
-  await p.click('.polaroid .ghost'); await sleep(900);
+  await p.click('.polaroid .ghost').catch(() => {}); await sleep(900);   // 显影超时时没有这颗钮：记不通过，不打断后面
   const moving = await p.evaluate(async () => { const a = window.__stage.frames; await new Promise((r) => setTimeout(r, 1500)); return window.__stage.frames > a; });
   t('拍立得：收起以后相纸和取景框都收了，舞台接着走', !(await p.$('.polaroid')) && !(await p.$('.labels .finder.on')) && moving);
 }
@@ -604,6 +605,25 @@ await delBtn.click(); await sleep(200); await delBtn.click();
 await sleep(2000);
 const left = await p.evaluate(async (id) => (await fetch(`/api/discs/${id}/audio`)).status, discId);
 t('A 真删：云上的声音取不到了', left === 404);
+
+// —— 7a. 第一次来：三步提示、说明页（12-02）——
+console.log('— 7a. 第一次来');
+{
+  const G1 = await browser.createBrowserContext();
+  const gp = await open(G1, '?h=10#/', { coach: true });
+  await until(gp, () => !!document.querySelector('.coach'), null, 30000);
+  t('第一次来：揭幕后出三步提示，第一步说按住刻', (await text(gp, '.coach')).includes('按住'));
+  await gp.click('.coach .skip');
+  await sleep(300);
+  t('第一次来：点跳过就收起，这台设备记下了', !(await gp.$('.coach')) && (await gp.evaluate(() => localStorage.getItem('tj-guided'))) === '1');
+  await gp.click('.top .help');
+  await until(gp, () => document.querySelectorAll('.eggs li').length > 10, null, 20000);
+  const n0 = await text(gp, '.paper');
+  await gp.evaluate(() => document.querySelector('.eggs li .link').click());
+  await sleep(300);
+  t('说明页：右上「？」进得去，彩蛋勾上一个，计数跟着变', /找到 0 \//.test(n0) && /找到 1 \//.test(await text(gp, '.paper')));
+  await G1.close();
+}
 
 // —— 7b. 合辑与共建 ——
 console.log('— 7b. 合辑与共建');

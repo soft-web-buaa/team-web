@@ -24,7 +24,7 @@ async function shot(name, url, { w = 1440, h = 900, wait = 9000, act = null, scr
   page.on('console', (m) => { if (['error', 'warning', 'warn'].includes(m.type()) && !/KHR_parallel_shader_compile|GL Driver Message/.test(m.text())) problems.push(`${name} [${m.type()}] ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`${name} [pageerror] ${e.message}`));
   page.on('requestfailed', (r) => problems.push(`${name} [requestfailed] ${r.url()} ${r.failure() && r.failure().errorText}`));
-  if (!screen) await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); } catch { /* */ } });
+  if (!screen) await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); localStorage.setItem('tj-guided', '1'); } catch { /* */ } });
   const t0 = Date.now();
   await page.goto(base + url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__stage && window.__stage.frames > 3, { timeout: 60000 }).catch(() => problems.push(`${name} 舞台 60 秒内没起来`));

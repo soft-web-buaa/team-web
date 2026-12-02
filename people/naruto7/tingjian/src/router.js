@@ -7,6 +7,7 @@ import TimeView from './views/TimeView.vue';
 import MineView from './views/MineView.vue';
 // 不在进站路上的四页按需加载（首屏的包小一点）
 const AboutView = () => import('./views/AboutView.vue');
+const GuideView = () => import('./views/GuideView.vue');
 const LabView = () => import('./views/LabView.vue');
 const ShelfView = () => import('./views/ShelfView.vue');
 const SandView = () => import('./views/SandView.vue');
@@ -30,6 +31,7 @@ const router = createRouter({
     { path: '/shelf', name: 'shelf', component: ShelfView, meta: { title: '唱片架', mode: 'screen' } },
     { path: '/lab', name: 'lab', component: LabView, meta: { title: '样张', mode: 'home' } },
     { path: '/about', name: 'about', component: AboutView, meta: { title: '关于', mode: 'home' } },
+    { path: '/guide', name: 'guide', component: GuideView, meta: { title: '说明', mode: 'home' } },   // 顶栏右上「？」进：两个动作、四个板块、藏起来的东西
     { path: '/sand', name: 'sand', component: SandView, meta: { title: '沙画', mode: 'sand' } },   // 不进导航：入口在晨兴音乐厅、「关于」、声纹旁
     { path: '/:rest(.*)*', redirect: '/' },
   ],

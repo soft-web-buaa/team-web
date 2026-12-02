@@ -19,6 +19,7 @@ import Press from './components/Press.vue';
 import Screen from './components/Screen.vue';
 import RecordSheet from './components/RecordSheet.vue';
 import UploadPick from './components/UploadPick.vue';
+import Coach from './components/Coach.vue';
 import WalkCard from './components/WalkCard.vue';
 import SealChip from './components/SealChip.vue';
 import { S, ask } from './lib/seal.js';
@@ -115,7 +116,7 @@ onMounted(async () => {
         {{ n.label }}<i>{{ n.hint }}</i><b v-if="n.name === 'mine' && unread()" class="dot" :aria-label="`${unread()} 条新的回应`"></b>
       </RouterLink>
     </nav>
-    <div class="top-r"><SealChip /><ClockFace /></div>
+    <div class="top-r"><RouterLink to="/guide" class="help" aria-label="说明：怎么用，和藏起来的东西" title="说明">？</RouterLink><SealChip /><ClockFace /></div>
   </header>
 
   <RouterView v-if="L.ready" v-slot="{ Component }">
@@ -131,6 +132,7 @@ onMounted(async () => {
   <WalkCard v-show="!ui.screen" />
   <RecordSheet v-if="!ui.screen && ui.take" />
   <UploadPick v-if="!ui.screen && ui.pick" />
+  <Coach v-if="L.ready" />
 
   <Transition name="fade"><p v-if="L.toast" class="toast" role="status">{{ L.toast }}</p></Transition>
   <!-- 要盖章才往下走（章过期了 / 这张卡盖过章、这台设备没带章）：不自己消失，点「去盖章」或叉掉 -->

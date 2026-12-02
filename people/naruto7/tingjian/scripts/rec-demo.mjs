@@ -107,7 +107,7 @@ for (const [name, s] of Object.entries(SEG)) {
     p.setDefaultTimeout(90000);
     await p.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
     p.on('pageerror', (e) => log.errs.push(String(e).slice(0, 140)));
-    await p.evaluateOnNewDocument((enter) => { try { if (enter) sessionStorage.setItem('tj-entered', '1'); localStorage.setItem('tj-tier', JSON.stringify({ v: 2, t: 'high', gpu: '' })); } catch { /* */ } }, s.enter !== false);
+    await p.evaluateOnNewDocument((enter) => { try { if (enter) sessionStorage.setItem('tj-entered', '1'); localStorage.setItem('tj-guided', '1'); localStorage.setItem('tj-tier', JSON.stringify({ v: 2, t: 'high', gpu: '' })); } catch { /* */ } }, s.enter !== false);
     await p.evaluateOnNewDocument(TAP);
     await p.goto(SITE + s.q, { waitUntil: 'load', timeout: 90000 });
     await s.pre(p);
