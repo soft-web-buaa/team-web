@@ -7,6 +7,7 @@
 // 四种画法共用一张「场」：每个地点各是一座高斯的山，权重 w = √(量 / 最大量)。场在着色器里算（每个点算 N 个高斯，N 是地点数，着色器里是 NP），
 // CPU 每帧只把这些权重往目标值靠一点：换钟点、换量的时候，图是连续地涌过去的，不是跳过去的。
 import * as THREE from 'three';
+import { CLUSTER } from './scene.js';
 
 const TAU = Math.PI * 2;
 const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -68,7 +69,9 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
   const places = campus.places, N = places.length;
   const P = places.map((p) => new THREE.Vector2(m(p.x), -m(p.y)));
   const bOf = (p) => campus.buildings.find((b) => b.n === p.b);
-  const roof = places.map((p) => TILE_TOP + (bOf(p)?.h ?? p.h) * EX);   // 楼顶的世界高度
+  // 楼群（新主楼八栋）每栋都注满，楼顶按最高那栋算（12-02：原来只认中间矮矮的会议中心）
+  const bsOf = (p) => (CLUSTER.has(p.id) ? p.bs.map((n) => campus.buildings.find((b) => b.n === n)).filter(Boolean) : [bOf(p)].filter(Boolean));
+  const roof = places.map((p) => TILE_TOP + Math.max(p.h, ...bsOf(p).map((b) => b.h)) * EX);   // 楼顶的世界高度
   const U = {
     uP: { value: P }, uW: { value: new Array(N).fill(0) }, uC: { value: places.map(() => new THREE.Color('#ffffff')) },
     uR0: { value: new THREE.Color() }, uR1: { value: new THREE.Color() }, uR2: { value: new THREE.Color() },
@@ -262,9 +265,7 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
   // —— 注满：每栋地点楼外面套一层略大一圈的「玻璃」，从底往上亮到它的量 ——
   const fill = (() => {
     const grp = new THREE.Group();
-    const items = places.map((p, i) => {
-      const b = bOf(p);
-      if (!b) return null;
+    const items = places.flatMap((p, i) => bsOf(p).map((b) => {
       const r = b.r[0], v = [];
       for (let q = 0; q < r.length; q += 2) v.push(new THREE.Vector2(m(r[q]), m(r[q + 1])));
       // 往外扩 0.9 米：按顶点到中心的方向推（地点楼都是凸的或接近凸的）
@@ -295,7 +296,7 @@ export function createDataFx({ scene, campus, TILE_TOP, EX, lite = false }) {
       mesh.renderOrder = 5;
       grp.add(mesh);
       return { mesh, mat, H, f: 0, i };
-    });
+    }));
     return { grp, items };
   })();
 

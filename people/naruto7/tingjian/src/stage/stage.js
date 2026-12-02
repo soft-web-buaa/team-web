@@ -90,10 +90,13 @@ function heroPose(pid, az = null) {
   // 专属机位（主楼：对着东面门廊）。偏移跟着枢轴走，楼被提起来时镜头一起升
   if (h.focus) { const f = h.focus; return { t: V(wp.x + f.dx, wp.y + f.y, wp.z + f.dz), d: Math.max(120, fitDist(f.r)), polar: f.polar, az: f.az }; }
   const r = Math.max(h.size.x, h.size.z) * 0.62 + h.size.y * 0.8 + 14;   // 楼连同台座占画面一大半（2026-11-26 拉近：细节要看得见）
-  return { t: V(wp.x, TILE_TOP + z.lift + LIFT(h) * 0.7 + h.size.y * 0.35, wp.z), d: Math.max(220, fitDist(r)), polar: 1.1, az: heroAz(h) };   // 放低一点：多看立面、少看屋顶
+  return { t: V(wp.x, TILE_TOP + z.lift + LIFT(h) * 0.7 + h.size.y * 0.35, wp.z), d: Math.max(220, fitDist(r)), polar: HERO_POLAR[pid] ?? 1.1, az: HERO_AZ[pid] ?? heroAz(h) };   // 放低一点：多看立面、少看屋顶
 }
 // 进楼的机位固定（组长 2026-11-26：楼不要转，选一个效果好的角度）：从东南方向看四分之三面，正面（朝南、长的那一面）占大半，
 // 东山墙收在右边；南北窄长的楼（长边朝东）改从东偏南看。世界坐标 +z 是南
+// 新主楼群从北边博物馆那一排往南看（组长 12-02）：北面大台阶正对镜头、夹在 G、A 两座中间。
+// 正对博物馆（-2.64，偏西北）时 G 座挡住台阶西半边，转到几乎正北；俯一点，越过 G、A 看得到台阶顶上的平台
+const HERO_AZ = { XY03: -3.05 }, HERO_POLAR = { XY03: 0.98 };
 const heroAz = (h) => (h.size.z > h.size.x * 1.25 ? Math.PI / 2 - 0.55 : 0.55);
 const LIFT = (h) => 36 + h.size.y * 0.35;
 // 凑近看刻槽：对准唱针正走着的那一圈（G.ARM.r）——螺旋纹只画在正在放的那一学期那一带里，

@@ -11,7 +11,7 @@ const CHROME = process.env.CHROME_PATH || ['C:/Program Files/Google/Chrome/Appli
 const sleeves = JSON.parse(fs.readFileSync('public/data/sleeves.json', 'utf8'));
 // 实拍的那几张（kind: photo）不重拍；要拍就点名：node scripts/make-sleeves.mjs XY02
 const ids = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(sleeves.places).filter((id) => sleeves.places[id].kind !== 'photo');   // 只拍几张：node scripts/make-sleeves.mjs XY17 XY18
-const WIDE = { XY03: 820 };
+const WIDE = { XY03: 660 };
 const server = await preview({ preview: { port: 5196, host: '127.0.0.1' }, logLevel: 'error' });
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage();

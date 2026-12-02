@@ -1608,7 +1608,7 @@ function streetFace(b, H, wall) {
   const signs = (ch.signs ? ch.signs(f.L, H) : []).map((s) => { const m = plate(s.text, s.w, s.h, { flat: false, ...s.o }); f.put(m.geometry.translate(s.x, s.y, s.z)); m.castShadow = false; return m; });
   return [...cards, ...signs];
 }
-const CLUSTER = new Set(['XY03']);     // 整片楼一起提起来的地点（见 buildZones 里 heroOf）
+export const CLUSTER = new Set(['XY03']);     // 整片楼一起提起来的地点（见 buildZones 里 heroOf）
 const STREET = {
   北京航空航天博物馆: { wall: '#DAD3C3', style: STYLE.grid, bay: 4.2, parts: museumParts, cards: (L, H) => [{ x0: 0, x1: L, z: 0, h: H, draw: (d) => museumFace(d, L, H) }],
     signs: (L, H) => { const M = museumDims(L, H), ri = M.R1 * 0.55; return [{ text: '航空航天博物馆', x: M.cx, y: 0.1575 * H, z: 0.35, w: 2 * ri + 0.4, h: 0.055 * H * 0.85, o: { bg: '#5B4636', color: '#E2C27A', size: 0.66 } }]; } },
@@ -1685,6 +1685,22 @@ function grandstand(pts, H, wall, roof, seed) {
   out.push(dress(slab([w0, w1, at(w1, e1, 0.06), at(w0, e0, 0.06)], top, top + 1.6), wall, wall, NONE_FAC(seed)));
   return out;
 }
+// 新主楼北面的大台阶（组长 12-02：照片上 G 座和 A 座之间一道蓝踏面的宽台阶，从地面一口气上到二层平台，不做就出戏）。
+// 从会议中心北沿往北伸 L 米、宽 W 米，中线对着 G、A 两座之间的空当（x = 381 米）；踏面蓝，踢面和两侧挡墙是浅石色。
+// 会议中心四角按 西北、西南、东南、东北 排，北沿是第一个角到第四个角
+function grandStair(cc) {
+  const ps = ringM(cc.r[0]), p0 = ps[0], p3 = ps[3], H = cc.h * EX, N = 18, L = 30, W = 52, CX = 381.2;
+  const dl = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]), u = [(p3[0] - p0[0]) / dl, (p3[1] - p0[1]) / dl], n = [-u[1], u[0]];
+  const s0 = (CX - p0[0]) / u[0], c = [p0[0] + u[0] * s0, p0[1] + u[1] * s0];
+  const at = (a, d) => [c[0] + u[0] * a + n[0] * d, c[1] + u[1] * a + n[1] * d];
+  const blue = new THREE.Color('#4F6FA6'), stone = new THREE.Color('#DCD6CA'), F = NONE_FAC(0.5), out = [];
+  for (let k = 0; k < N; k++) {
+    const d = L * (1 - k / N), y0 = (H * k) / N, y1 = (H * (k + 1)) / N;
+    out.push(dress(slab([at(-W / 2, -0.6), at(W / 2, -0.6), at(W / 2, d), at(-W / 2, d)], y0, y1), stone, blue, F));
+    for (const sd of [-1, 1]) out.push(dress(slab([at(sd * W / 2, -0.6), at(sd * (W / 2 + 1.4), -0.6), at(sd * (W / 2 + 1.4), d), at(sd * W / 2, d)], y0, y1 + 0.9), stone, stone, F));
+  }
+  return out;
+}
 // 看台提起来时，台座上铺一段跑道、跑道外一片草皮：一眼看得出是面朝跑道的看台。坐标是枢轴里的（地块坐标减楼心）
 function standField(b, ctr, R, trackMat, pitchMat) {
   const [w0, w1, e1, e0] = ringM(b.r[0]).map(([x, y]) => [x - ctr.x, y + ctr.z]);
@@ -1708,7 +1724,8 @@ function cardBuilding(b, zi, { detail = false } = {}) {
   const key = b.n || `${zi}:${b.o[0]}:${b.o[1]}`;
   const P = DISC_PAL;
   const wall = paperOf(pool ? (P ? P.stone : POOL_STONE) : era ? era.wall : ch ? ch.wall : P ? P.wall : FUNC_CARD[b.f ?? 0], key);
-  const roof = paperOf(P ? P.roof : roofHex(key, b.rf === 'hipped'), key + '屋');
+  // 新主楼会议中心的顶面就是二层平台（大台阶上去的那片铺地），不是屋面
+  const roof = paperOf(b.n === '新主楼会议中心' ? '#DAD4C6' : P ? P.roof : roofHex(key, b.rf === 'hipped'), key + '屋');
   const fc = facadeOf(b, H);
   if (ch) { fc.style = ch.style; fc.bay = ch.bay; }
   // 地点楼：名字以「馆」结尾的不全是体育馆（图书馆、博物馆、音乐厅都有窗）。特写时按公开照片给一种立面：
@@ -2252,6 +2269,13 @@ function buildCampus() {
       bgroup.add(hm);
       pickables.push(hm);
       if (heroMeshes.has(p.b)) heroMeshes.get(p.b).push(hm); else heroMeshes.set(p.b, [hm]);
+      if (b.n === '新主楼会议中心') {
+        const st = new THREE.Mesh(mergeGeometries(grandStair(b)), heroMat());
+        st.castShadow = true; st.receiveShadow = true;
+        st.userData.zone = z.id; st.userData.place = p.id;
+        bgroup.add(st); pickables.push(st);
+        heroMeshes.get(p.b).push(st);
+      }
     }
     const lmHere = [];
     for (const b of bs) if (b.n === '主楼') { const f = zhulouFront({ ...b, zone: z.id }, heroMat); bgroup.add(f); f.traverse((o) => { if (o.isMesh) { pickables.push(o); o.userData.place = heroOf.get('主楼')?.id; } }); heroMeshes.get('主楼')?.push(f); }
