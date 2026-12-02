@@ -14,6 +14,7 @@ import { startRadio, holdRadio } from './lib/radio.js';
 import ClockFace from './components/ClockFace.vue';
 import Deck from './components/Deck.vue';
 import Polaroid from './components/Polaroid.vue';
+import ShutterChip from './components/ShutterChip.vue';
 import { shoot } from './lib/snap.js';
 import Press from './components/Press.vue';
 import Screen from './components/Screen.vue';
@@ -127,6 +128,7 @@ onMounted(async () => {
 
   <!-- 播放条和刻钮在屏风后面就挂好、只是藏着：原来屏风拿掉的那一刻才挂，这一下的排版落在进站的镜头里（约 70 毫秒的一帧） -->
   <Deck v-show="!ui.screen" />
+  <ShutterChip />
   <Polaroid />
   <Press v-show="!ui.screen" />
   <WalkCard v-show="!ui.screen" />

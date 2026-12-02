@@ -18,7 +18,8 @@ const server = await preview({ preview: { port: 5198, host: '127.0.0.1' }, logLe
 const base = 'http://127.0.0.1:5198/';
 const out = path.resolve('.e2e/run');
 fs.mkdirSync(out, { recursive: true });
-const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
+// E2E_GPU=1：用本机显卡画（软件渲染慢到时序走样时用，比如本机正忙）；默认软件渲染，和没有显卡的机器一样
+const args = [...(process.env.E2E_GPU ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'];
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args });
 let pass = 0, fail = 0;
 const problems = [];
@@ -151,6 +152,7 @@ console.log('— 1a. 直接进去');
   // 自己开页面、等久一点：前面几节的页面还开着，软件渲染下舞台起得慢（open() 的 60 秒不够）；出错只记不通过，不打断后面
   const q = await K.newPage();
   q.setDefaultTimeout(150000);
+  await q.evaluateOnNewDocument(() => { try { localStorage.setItem('tj-guided', '1'); } catch { /* */ } });
   try {
     await q.setViewport({ width: 1440, height: 900 });
     await q.bringToFront();
@@ -182,7 +184,7 @@ if (sh) {
   const line = await text(p, '.polaroid .line');
   t(`拍立得：显影完，下面写着这一刻（${line}），叠了 ${await text(p, '.polaroid .meta')}`, dev && /月.*日.*时/.test(line));
   t('拍立得：有「存下来」和「收起」', !!(await p.$('.polaroid .btn:not(.ghost)')) && !!(await p.$('.polaroid .ghost')));
-  await p.click('.polaroid .ghost').catch(() => {}); await sleep(900);   // 显影超时时没有这颗钮：记不通过，不打断后面
+  await p.click('.polaroid .ghost').catch(() => p.keyboard.press('Escape')); await sleep(900);   // 显影超时时没有这颗钮：按 Esc 收起，记不通过，不打断后面
   const moving = await p.evaluate(async () => { const a = window.__stage.frames; await new Promise((r) => setTimeout(r, 1500)); return window.__stage.frames > a; });
   t('拍立得：收起以后相纸和取景框都收了，舞台接着走', !(await p.$('.polaroid')) && !(await p.$('.labels .finder.on')) && moving);
 }
@@ -200,6 +202,17 @@ await sleep(800);
 t('进地点：图书馆那栋楼被提起来了', (await p.evaluate(() => window.__stage.heroLift('XY01'))) > 20);
 t('地点页标题', (await text(p, '.paper .h1')) === '图书馆');
 t('地点页有年轮', !!(await p.$('.paper .wood svg')));
+// 首页以外的快门（ShutterChip.vue，12-02）：地点页纸的左上外沿有一颗，点了一样出拍立得
+{
+  const c = await p.evaluate(() => { const b = document.querySelector('.shutter-chip'); if (!b || !b.checkVisibility()) return null; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { x: r.left + r.width / 2, y: r.top + r.height / 2, clear: !!(e && e.closest('.shutter-chip')) }; });
+  t('地点页：纸外沿有一颗快门钮，没被界面压住', !!c && c.clear);
+  if (c) {
+    await p.mouse.click(c.x, c.y);
+    t('地点页：点快门钮，相纸退出来', !!(await p.waitForSelector('.polaroid', { timeout: 5000 }).catch(() => null)));
+    t('地点页：显影完', await p.waitForSelector('.polaroid.done', { timeout: 40000 }).then(() => true, () => false));
+    await p.click('.polaroid .ghost').catch(() => p.keyboard.press('Escape')); await sleep(900);
+  }
+}
 await p.evaluate(() => { location.hash = '#/place/XY06'; });
 await until(p, () => window.__stage.mode === 'place' && window.__stage.place === 'XY06' && !window.__stage.flying);
 await until(p, () => window.__stage.heroLift('XY01') < 2 && window.__stage.heroLift('XY06') > 20, null, 20000);

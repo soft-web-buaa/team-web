@@ -328,7 +328,7 @@ export function setCovered(on) { covered = !!on; lastNow = 0; }
 // —— 拍照（photo.js）：舞台停在这一刻，叠 N 帧成一张。返回 { canvas, px, n, ms }；拍的时候再按不理 ——
 let photo = null;
 export function takePhoto(o = {}) {
-  if (!built || photo) return Promise.reject(new Error(photo ? '正在拍' : '舞台还没搭好'));
+  if (!built || photo || covered) return Promise.reject(new Error(photo ? '正在拍' : covered ? '唱机被盖住了' : '舞台还没搭好'));
   const wide = canvas.clientWidth > 760;
   if (G.shutter) G.shutter.group.visible = false;   // 快门自己不进照片（下一帧 update 会放回来）
   finder(false);
@@ -357,7 +357,8 @@ function hitShutter(ev, k = 1.25) {
   const b = canvas.getBoundingClientRect();
   return Math.hypot(ev.clientX - b.left - s.x, ev.clientY - b.top - s.y) < Math.max(22, s.r * k) ? s : null;   // 至少 44 像素见方（触屏的下限）
 }
-// 取景框：照片会拍进去的那一块（photo.js 的 frameOf），四个角
+// 取景框：照片会拍进去的那一块（photo.js 的 frameOf），四个角。showFinder 给页面上那颗快门钮用（ShutterChip.vue）
+export const showFinder = (on) => { if (!photo) finder(on); };
 function finder(on) {
   if (!labelsEl) return;
   if (!finderEl) { finderEl = document.createElement('div'); finderEl.className = 'finder'; finderEl.innerHTML = '<i></i><i></i><i></i><i></i>'; labelsEl.appendChild(finderEl); }
