@@ -75,7 +75,7 @@ const POSES = {
   time: () => ({ t: V(0, 0, 0), d: fitDist(RP + 140), polar: 0.035, az: 0 }),
   sand: () => ({ t: V(0, 0, 0), d: fitDist(RP + 120), polar: 0.24, az: 0 }),   // 沙画：近乎俯看，节线才认得清；留一点斜，看得出是摆在唱机上的一块板
   mine: () => ({ t: V(40, -40, 40), d: Math.max(3000, fitDist((RP + 250) * 1.05)), polar: 0.74, az: 0.42 }),
-  screen: () => grooveClose(),
+  screen: () => introPose(),
   high: () => ({ t: V(0, 0, 0), d: Math.max(3600, fitDist((RP + 250) * 1.3)), polar: 0.42, az: poseNow().az }),
 };
 function heroPose(pid, az = null) {
@@ -99,10 +99,17 @@ const LIFT = (h) => 36 + h.size.y * 0.35;
 // 凑近看刻槽：对准唱针正走着的那一圈（G.ARM.r）——螺旋纹只画在正在放的那一学期那一带里，
 // 原来对准整条刻纹带的中间（(RIN + ROUT) / 2），多半落在别的学期那一带上，只看得到一条条宽纹，看不到随声音摆的细槽（组长 2026-11-30）。
 // 往唱针前方偏一点（这一段马上要被放到），避开唱臂
-function grooveClose() {
-  const r = G.ARM.r, psi = G.ARM.psi + 0.09;
+function grooveClose(ahead = 0.09) {
+  const r = G.ARM.r, psi = G.ARM.psi + ahead;
   const spot = V(Math.sin(psi) * r, 0, -Math.cos(psi) * r);
   return { t: spot, d: 46, polar: 0.7, az: Math.atan2(spot.x, spot.z) + 0.9 };
+}
+// 开场起步：唱针前面一段刻纹，放低了看，盘心藏青描金的标签收在远处。原来直接从 46 米的刻槽特写拉出，
+// 满屏是黑胶（平均亮度 20/255），缓动前一秒几乎不动，又盖着屏风淡出那一层，组长 12-02：最初一两秒像全黑。
+// 往前挪 0.55 弧度：揭幕时唱臂正落针，挨着唱针取景，前景是一大块糊掉的唱头
+function introPose() {
+  const g = grooveClose(0.55);
+  return { ...g, d: 220, polar: 1.2, az: g.az + 0.2 };
 }
 function poseNow() {
   return { t: controls.target.clone(), d: G.camera.position.distanceTo(controls.target), polar: controls.getPolarAngle(), az: controls.getAzimuthalAngle() };
@@ -240,7 +247,7 @@ export function reveal({ quick = false } = {}) {
     shadowDirty = true;
     play([{ to: target, dur: quick ? 1 : 900, ease: 'out' }]);
   } else {
-    applyPose(grooveClose());
+    applyPose(introPose());
     play([{ to: target, dur: 4600, ease: 'smoother', look: 'late' }]);
   }
   quality.after = performance.now() + 5200;
@@ -1681,7 +1688,8 @@ export async function init(canvasNode, labelsNode, campus) {
     // 盘沿上某个方位（psi：从正北顺时针，弧度）投到屏幕上的位置；facing = 那一处盘沿的侧面朝着镜头
     get dialHour() { return dialHour(); }, get swapping() { return !!sw; }, get swapT() { return sw ? performance.now() - sw.t0 : null; }, pickDial: (h) => cb.dial && cb.dial(h), get spatial() { return audio.spatialState(); }, cutTest: (sec = 6) => cutTest(sec), get lathe() { return G.lathe.count; }, get tip() { const c = G.contact.position; return [Math.round(c.x), Math.round(c.z)]; }, get split() { return !!(G.renderPass && G.renderPass.split); }, get plate() { return plateH; },
     rimScreen: (psi, r = PR, y = -6) => { const p = V(Math.sin(psi) * r, y, -Math.cos(psi) * r), n = V(Math.sin(psi), 0, -Math.cos(psi)), facing = n.dot(G.camera.position.clone().sub(p)) > 0, v = p.project(G.camera), b = canvas.getBoundingClientRect(); return { x: b.left + ((v.x + 1) / 2) * b.width, y: b.top + ((1 - v.y) / 2) * b.height, facing }; },
-    look: (x, z, d, polar, az) => play([{ to: { t: V(x, TILE_TOP + 4, z), d, polar, az }, dur: 1, ease: 'out' }]) };   // 截图走查用：看某一处
+    look: (x, z, d, polar, az) => play([{ to: { t: V(x, TILE_TOP + 4, z), d, polar, az }, dur: 1, ease: 'out' }]),   // 截图走查用：看某一处
+    groove: (d, polar, daz = 0, ahead) => { const g = grooveClose(ahead); play([{ to: { ...g, d: d ?? g.d, polar: polar ?? g.polar, az: g.az + daz }, dur: 1, ease: 'out' }]); } };   // 截图走查用：刻槽附近换个远近、俯角
   return true;
 }
 function partsOf(pid, name) {
