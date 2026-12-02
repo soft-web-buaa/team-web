@@ -1671,6 +1671,34 @@ function roofHex(key, hipped) {
   for (const [hex, w] of ROOF_TONES) { if (u < w) return hex; u -= w; }
   return ROOF_TONES[0][0];
 }
+// 运动场看台（组员 12-02：建成了一栋楼）：一级一级朝东面的跑道低下去。地块四个角按 西北、西南、东南、东北 排，
+// 第 k 级从西沿铺到离东沿还差 k/N 的地方；最高处只取数据楼高的一半，一整根 26 米高的长条看着像楼
+function grandstand(pts, H, wall, roof, seed) {
+  const [w0, w1, e1, e0] = pts, N = 9, top = H * 0.5;
+  const at = (a, c, t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+  const out = [];
+  for (let k = 0; k < N; k++) {
+    const t = 1 - k / N;
+    out.push(dress(slab([w0, w1, at(w1, e1, t), at(w0, e0, t)], top * k / N, top * (k + 1) / N), wall, roof, NONE_FAC(seed)));
+  }
+  // 最高一级后面立一道矮墙，背面不是一刀切的台阶
+  out.push(dress(slab([w0, w1, at(w1, e1, 0.06), at(w0, e0, 0.06)], top, top + 1.6), wall, wall, NONE_FAC(seed)));
+  return out;
+}
+// 看台提起来时，台座上铺一段跑道、跑道外一片草皮：一眼看得出是面朝跑道的看台。坐标是枢轴里的（地块坐标减楼心）
+function standField(b, ctr, R, trackMat, pitchMat) {
+  const [w0, w1, e1, e0] = ringM(b.r[0]).map(([x, y]) => [x - ctr.x, y + ctr.z]);
+  const mid = (a, c) => [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], unit = (a, c) => { const d = Math.hypot(c[0] - a[0], c[1] - a[1]); return [(c[0] - a[0]) / d, (c[1] - a[1]) / d]; };
+  const mw = mid(w0, w1), me = mid(e0, e1), c = mid(mw, me), u = unit(w0, w1), n = unit(mw, me), W = Math.hypot(me[0] - mw[0], me[1] - mw[1]);
+  const band = (a, b2, y1, mt) => {
+    const hl = Math.sqrt(Math.max(0, (R - 3) ** 2 - b2 * b2));
+    const p = (d, s2) => [c[0] + n[0] * d + u[0] * hl * s2, c[1] + n[1] * d + u[1] * hl * s2];
+    const o = new THREE.Mesh(slab([p(a, -1), p(a, 1), p(b2, 1), p(b2, -1)], -0.05, y1), mt);
+    o.receiveShadow = true;
+    return o;
+  };
+  return [band(W / 2 + 0.5, W / 2 + 10.5, 0.1, trackMat), band(W / 2 + 10.5, W / 2 + 46, 0.06, pitchMat)];   // 八条道约 10 米宽
+}
 function cardBuilding(b, zi, { detail = false } = {}) {
   const out = [];
   const pts = ringM(b.r[0]), holes = b.r.slice(1).map(ringM);
@@ -1690,6 +1718,7 @@ function cardBuilding(b, zi, { detail = false } = {}) {
     else if (/博物馆|音乐厅/.test(b.n)) { fc.style = STYLE.ribbon; fc.bay = 4.2; }
   }
   const seed = Math.min(0.999, Math.max(0, tintOf(key + '窗').dw * 16 + 0.5));
+  if (b.n === '运动场看台') return grandstand(pts, H, wall, roof, seed);
   const thin = b.o[4] < 90;                         // 宽不到 9 米的小房子：不倒角、不起女儿墙
   out.push(dress(slab(pts, 0, H, { bevel: thin ? 0 : 0.35, holes }), wall, roof, [fc.floor, fc.bay, (pool ? STYLE.none : fc.style) + (b.f === 1 || b.f === 4 ? 0.25 : 0), seed]));   // +0.25：住人的楼（学生公寓、家属住宅），夜里灯偏暖；着色器取整 style 用 floor(z+0.5)，不受影响
   if (pool) return out;
@@ -2380,6 +2409,7 @@ function buildCampus() {
       const ao = new THREE.Mesh(new THREE.CircleGeometry(R * 0.97, 48), new THREE.MeshBasicMaterial({ map: sharedPedAO(), transparent: true, depthWrite: false }));
       ao.rotation.x = -Math.PI / 2; ao.position.y = -0.02;
       pedestal.add(ped, edge, ao);
+      if (name === '运动场看台') pedestal.add(...standField(bs.find((b) => b.n === name), ctr, R, trackMat, pitchMat));
       pedestal.visible = false;
       pivot.add(pedestal);
       const mats = new Set();
