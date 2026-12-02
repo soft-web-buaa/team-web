@@ -1608,6 +1608,7 @@ function streetFace(b, H, wall) {
   const signs = (ch.signs ? ch.signs(f.L, H) : []).map((s) => { const m = plate(s.text, s.w, s.h, { flat: false, ...s.o }); f.put(m.geometry.translate(s.x, s.y, s.z)); m.castShadow = false; return m; });
   return [...cards, ...signs];
 }
+const CLUSTER = new Set(['XY03']);     // 整片楼一起提起来的地点（见 buildZones 里 heroOf）
 const STREET = {
   北京航空航天博物馆: { wall: '#DAD3C3', style: STYLE.grid, bay: 4.2, parts: museumParts, cards: (L, H) => [{ x0: 0, x1: L, z: 0, h: H, draw: (d) => museumFace(d, L, H) }],
     signs: (L, H) => { const M = museumDims(L, H), ri = M.R1 * 0.55; return [{ text: '航空航天博物馆', x: M.cx, y: 0.1575 * H, z: 0.35, w: 2 * ri + 0.4, h: 0.055 * H * 0.85, o: { bg: '#5B4636', color: '#E2C27A', size: 0.66 } }]; } },
@@ -2193,10 +2194,11 @@ function buildCampus() {
     // 楼：卡纸模型（cardBuilding）；体育馆整栋另做，游泳馆只做石材墙身、拱顶另做
     const bs = campus.buildings.filter((b) => b.z === zi);
     // 地点所在的那栋楼（hero）单独成网格：点进地点时它能被提起来。其余的楼并成一个网格
-    const heroOf = new Map(campus.places.filter((p) => p.z === z.id).map((p) => [p.b, p]));
+    // 楼群一起提（组员 12-02：新主楼是一个集群，点开只提了中间矮矮的会议中心）：bs 里每栋都归这个地点，并进同一个枢轴组（按 p.b 记）
+    const heroOf = new Map(campus.places.filter((p) => p.z === z.id).flatMap((p) => (CLUSTER.has(p.id) ? p.bs : [p.b]).map((n) => [n, p])));
     const plain = bs.filter((b) => b.n !== '体育馆' && !heroOf.has(b.n));
     const parts = plain.map((b) => cardBuilding(b, zi));
-    const bldGeo = mergeGeometries(parts.flat());
+    const bldGeo = parts.length ? mergeGeometries(parts.flat()) : new THREE.BufferGeometry();   // 新主楼那块：八栋都是地点楼，没有普通楼
     const bld = new THREE.Mesh(bldGeo, bldMat);
     bld.castShadow = true;
     bld.receiveShadow = true;
@@ -2220,11 +2222,11 @@ function buildCampus() {
       hm.userData.zone = z.id; hm.userData.place = p.id;
       bgroup.add(hm);
       pickables.push(hm);
-      heroMeshes.set(b.n, [hm]);
+      if (heroMeshes.has(p.b)) heroMeshes.get(p.b).push(hm); else heroMeshes.set(p.b, [hm]);
     }
     const lmHere = [];
     for (const b of bs) if (b.n === '主楼') { const f = zhulouFront({ ...b, zone: z.id }, heroMat); bgroup.add(f); f.traverse((o) => { if (o.isMesh) { pickables.push(o); o.userData.place = heroOf.get('主楼')?.id; } }); heroMeshes.get('主楼')?.push(f); }
-    for (const b of bs) if (STREET[b.n]) for (const f of streetFace(b, b.h * EX, '#' + paperOf(STREET[b.n].wall, b.n).getHexString())) { f.userData.zone = z.id; bgroup.add(f); const p = heroOf.get(b.n); if (p) { pickables.push(f); f.userData.place = p.id; heroMeshes.get(b.n)?.push(f); } }
+    for (const b of bs) if (STREET[b.n]) for (const f of streetFace(b, b.h * EX, '#' + paperOf(STREET[b.n].wall, b.n).getHexString())) { f.userData.zone = z.id; bgroup.add(f); const p = heroOf.get(b.n); if (p) { pickables.push(f); f.userData.place = p.id; heroMeshes.get(p.b)?.push(f); } }
     // 主楼屋顶那一排红字（照片：中青网 2022-10-17「一栋老主楼，一生北航情」）：立在东侧檐口上，朝学院路
     for (const b of bs) {
       if (b.n !== '主楼') continue;
