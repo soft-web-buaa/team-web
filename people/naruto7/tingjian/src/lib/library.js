@@ -448,6 +448,22 @@ export async function deleteDisc(e) {
   return true;
 }
 
+/** 改谁听得到（只有刻它的人能改）：还在发件箱里的只改发件箱那一份，发出去时就是新的；已经在云上的问服务端。 */
+export async function setVisibility(e, vis) {
+  const v = vis === 'private' ? 'private' : 'public';
+  if (e.local) {
+    const item = L.pending.find((p) => p.id === e.id);
+    if (item) { item.disc.visibility = v; await outbox.put(item); }
+  } else {
+    const r = await cloud.request('PUT', `/discs/${encodeURIComponent(e.id)}/visibility`, { visibility: v });
+    if (!r.ok) { say(r.error || '没改成，连上网络再试。'); return false; }
+  }
+  e.visibility = v;
+  pushToStage();
+  L.version++;
+  return true;
+}
+
 let flushing = false, flushAgain = false;
 /** 把发件箱发出去。连不上就留着；被服务端拒绝的标「被退回」并写明原因。
  *  正在发的时候又来了一张（比如钉一句话的那一轮还没发完，就传了一段）：记一笔，这一轮发完再发一轮——

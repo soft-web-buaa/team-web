@@ -576,8 +576,18 @@ await sleep(500);
 t('A 的「回应我的」：有人也听过', (await text(p, '.paper')).includes('也听过'));
 await tabsM[0].click();
 await sleep(300);
+// 按那一行的字找刻的那张（写的是「排练前调音」）：原来按第一行找，刻和传跨了分钟就排反（11-30 记下的走查抖动）
+const rowLink = async (word) => (await p.evaluateHandle((w) => { const row = [...document.querySelectorAll('.mine-row')].find((r) => r.textContent.includes('排练前调音')); return row && [...row.querySelectorAll('.link')].find((b) => b.textContent.includes(w)); }, word)).asElement();
+const listed = () => p.evaluate(async (id) => (await (await fetch('/api/discs', { headers: { 'x-ks-key': '0123456789abcdef' } })).json()).discs.some((d) => d.id === id), discId);
+// 谁听得到（12-02）：点两次改成只给自己，别人就列不到；再点两次改回公开
+const vis1 = await rowLink('改回只给自己');
+if (vis1) { await vis1.click(); await sleep(200); await vis1.click(); await sleep(1500); }
+const hidden = !(await listed());
+const vis2 = await rowLink('改成公开');
+if (vis2) { await vis2.click(); await sleep(200); await vis2.click(); await sleep(1500); }
+t('谁听得到：改成只给自己，别人列不到；改回公开，又列得到', !!vis1 && hidden && !!vis2 && await listed());
 deleted = discId;
-const delBtn = await p.$('.mine-row .link');
+const delBtn = await rowLink('删掉');
 await delBtn.click(); await sleep(200); await delBtn.click();
 await sleep(2000);
 const left = await p.evaluate(async (id) => (await fetch(`/api/discs/${id}/audio`)).status, discId);

@@ -51,6 +51,14 @@ t('别人看不到我的心事盘和没到期的胶囊', listB.length === 1 && l
 const listA = (await call('GET', '/api/discs')).json.discs;
 t('我自己看得到', listA.length === 3);
 t('别人取不到心事盘的声音', (await call('GET', '/api/discs/ds-test-0010/audio', null, B)).status === 404);
+t('改谁听得到：别人改不了', (await call('PUT', '/api/discs/ds-test-0010/visibility', { visibility: 'public' }, B)).status === 403);
+t('改谁听得到：只认 public / private', (await call('PUT', '/api/discs/ds-test-0010/visibility', { visibility: 'all' })).status === 400);
+{
+  const r = await call('PUT', '/api/discs/ds-test-0010/visibility', { visibility: 'public' });
+  t('心事盘改成公开：别人听得到了', r.status === 200 && r.json.disc.visibility === 'public' && (await call('GET', '/api/discs/ds-test-0010/audio', null, B)).status === 200);
+  const r2 = await call('PUT', '/api/discs/ds-test-0010/visibility', { visibility: 'private' });
+  t('再改回只给自己：别人又取不到', r2.status === 200 && (await call('GET', '/api/discs/ds-test-0010/audio', null, B)).status === 404);
+}
 const au = await call('GET', '/api/discs/ds-test-0001/audio', null, B);
 t('取声音：WAV', au.status === 200 && au.buffer.toString('ascii', 0, 4) === 'RIFF');
 T += 200 * 86400000;   // 过了开封日

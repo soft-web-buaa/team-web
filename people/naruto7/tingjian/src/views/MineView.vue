@@ -13,7 +13,7 @@ import { S, WHY, probe, pushSig, leave, ask } from '../lib/seal.js';
 import { A, refreshAlbums } from '../lib/albums.js';
 import { useRouter, useRoute } from 'vue-router';
 import { C, init as initCommunity } from '../lib/community.js';
-import { L, unread, markRead, entryById, play, signature, setSignature, exportCard, importCard, deleteDisc, refresh, title, say, atPlace, laterOf } from '../lib/library.js';
+import { L, unread, markRead, entryById, play, signature, setSignature, exportCard, importCard, deleteDisc, setVisibility, refresh, title, say, atPlace, laterOf } from '../lib/library.js';
 
 const router = useRouter(), route = useRoute();
 const tab = ref('discs');
@@ -71,6 +71,14 @@ async function del(e) {
   confirmId.value = null;
   if (await deleteDisc(e)) say('删掉了。云上的声音、钉在上面的话一并删了。');
 }
+// 谁听得到：和「删掉」一样点两次才算（组员 12-02：刻的时候选了只给自己，之后想公开）
+const visId = ref(null);
+async function flip(e) {
+  if (visId.value !== e.id) { visId.value = e.id; return; }
+  visId.value = null;
+  const toPublic = e.visibility === 'private';
+  if (await setVisibility(e, toPublic ? 'public' : 'private')) say(toPublic ? '公开了：它回到这个地方的年轮里，大家都听得到。' : '改成只给自己了：放进合辑、附在帖子里的那几处，别人那里听不到了。');
+}
 onMounted(() => { refresh(); initCommunity(); refreshAlbums(); probe(); });
 if (new URLSearchParams(location.hash.split('?')[1] || '').get('album')) tab.value = 'albums';
 </script>
@@ -97,6 +105,7 @@ if (new URLSearchParams(location.hash.split('?')[1] || '').get('album')) tab.val
           <p v-else-if="!e.locked && daysSince(e) >= 7" class="later-hint"><button type="button" @click="openLater(e)">这张刻了 {{ daysSince(e) }} 天了，回头听听？</button></p>
           <div class="acts">
             <span v-if="e.error" class="err">{{ e.error }}</span>
+            <button type="button" class="link fine" @click="flip(e)">{{ visId === e.id ? (e.visibility === 'private' ? '再点一次，大家都听得到' : '再点一次，只留给自己') : (e.visibility === 'private' ? '只给自己 · 改成公开' : '公开 · 改回只给自己') }}</button>
             <button type="button" class="link fine" @click="del(e)">{{ confirmId === e.id ? '再点一次，真删' : '删掉' }}</button>
           </div>
         </li>

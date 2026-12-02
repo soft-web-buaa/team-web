@@ -10,6 +10,7 @@
 //   GET    /api/discs/:id/audio               这张的声音（WAV）
 //   POST   /api/discs                         刻一张：{ id, placeId, note, author, visibility, capsuleUntil, at, audio(base64 WAV) }
 //   DELETE /api/discs/:id                     只有作者能删；回声、同听一并删
+//   PUT    /api/discs/:id/visibility          只有作者能改谁听得到：{ visibility: 'public' | 'private' }
 //   POST   /api/discs/:id/heard               我也听过（再点一次取消）
 //   GET    /api/discs/:id/echoes              一张声片上的回声（含「后来」，带 later: true）
 //   POST   /api/echoes                        钉一句话（可带 photoId）；后来也走这里，带 { later: true }
@@ -350,6 +351,17 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
         if (d.key !== key) return err(403, '只有刻它的人能删。');
         await dropDisc(d);
         return ok({});
+      }
+      // 刻的时候选了「只给自己」，后来想给大家听（组员 12-02）；反过来也行
+      if (method === 'PUT' && (m = path.match(/^\/api\/discs\/(ds-[a-z0-9-]{6,40})\/visibility$/))) {
+        const d = await store.get('discs', m[1]);
+        if (!d || d.status === 'removed') return err(404, '没有这张声片。');
+        if (d.key !== key) return err(403, '只有刻它的人能改谁听得到。');
+        const visibility = ['public', 'private'].includes(body && body.visibility) ? body.visibility : null;
+        if (!visibility) return err(400, '谁听得到：只能是 public 或 private。');
+        const nd = { ...d, visibility };
+        if (visibility !== d.visibility) await store.put('discs', nd);
+        return ok({ disc: discView(nd, key) });
       }
       if (method === 'POST' && (m = path.match(/^\/api\/discs\/(ds-[a-z0-9-]{6,40}|concept-\d{3}|arc-[a-z0-9-]{3,40})\/heard$/))) {
         const id = `${m[1]}_${key}`;
