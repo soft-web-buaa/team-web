@@ -6,6 +6,7 @@ export const ui = reactive({
   layer: 'all',        // 社区星云的口径：all 全部 / sem 本学期 / hour 这个钟点 / echo 被回应过的
   rec: { state: 'idle', n: 0, fs: 48000, level: 0, src: 'mic' },   // idle / opening / rec；src：mic 按住刻 / upload 传上来的
   take: null,          // 刚刻好、还没发出去的一段：{ pcm, fs, at, tex, seconds }
+  pick: null,          // 传上来的一段长于十秒：先挑刻哪十秒（UploadPick.vue）；{ pcm, fs, seconds, full, long, name, label, at }
   recPlace: null,      // 刻的时候预选的地点（在地点页里按就是这里）
   screen: false,       // 屏风开着
   narrow: false,       // 窄屏（手机）

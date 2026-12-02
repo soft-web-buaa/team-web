@@ -20,6 +20,7 @@ const label = computed(() => (ui.rec.state === 'opening' ? '在开麦克风' : u
 async function start(m) {
   if (ui.rec.state !== 'idle') { if (ui.rec.state === 'rec' && mode === 'toggle') stop(); return; }
   if (ui.take) { say('刚刻的那张还没处理：发出去，或者不要了，再刻下一张。'); return; }
+  if (ui.pick) { say('传上来的那段还没挑好刻哪十秒。'); return; }
   mode = m; released = false; chunks = []; ui.rec.n = 0;
   ui.rec.state = 'opening';
   ui.recPlace = route.name === 'place' ? route.params.id : null;

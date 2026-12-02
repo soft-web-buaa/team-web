@@ -18,6 +18,7 @@ import { shoot } from './lib/snap.js';
 import Press from './components/Press.vue';
 import Screen from './components/Screen.vue';
 import RecordSheet from './components/RecordSheet.vue';
+import UploadPick from './components/UploadPick.vue';
 import WalkCard from './components/WalkCard.vue';
 import SealChip from './components/SealChip.vue';
 import { S, ask } from './lib/seal.js';
@@ -129,6 +130,7 @@ onMounted(async () => {
   <Press v-show="!ui.screen" />
   <WalkCard v-show="!ui.screen" />
   <RecordSheet v-if="!ui.screen && ui.take" />
+  <UploadPick v-if="!ui.screen && ui.pick" />
 
   <Transition name="fade"><p v-if="L.toast" class="toast" role="status">{{ L.toast }}</p></Transition>
   <!-- 要盖章才往下走（章过期了 / 这张卡盖过章、这台设备没带章）：不自己消失，点「去盖章」或叉掉 -->

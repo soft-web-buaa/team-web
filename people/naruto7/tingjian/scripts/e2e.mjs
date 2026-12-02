@@ -426,6 +426,18 @@ console.log('— 5b. 传一段');
   const inp = await p.$('.press-up input[type=file]');
   t('传一段：刻钮旁边有「传一段」', !!inp);
   if (inp) {
+    // 长于十秒的先挑哪十秒（12-02）：14 秒的一段，后 5 秒响 → 挑段的纸出来，框落在第 4–14 秒；点「不要了」什么都没刻
+    const n2 = fs0 * 14, w2 = Buffer.alloc(44 + n2 * 2);
+    wav.copy(w2, 0, 0, 44); w2.writeUInt32LE(36 + n2 * 2, 4); w2.writeUInt32LE(n2 * 2, 40);
+    for (let i = 0; i < n2; i++) { const s = i / fs0; w2.writeInt16LE(Math.round((s > 9 ? 9000 : 600) * Math.sin(2 * Math.PI * 440 * s)), 44 + i * 2); }
+    const f2 = path.join(out, 'e2e-upload-14s.wav'); fs.writeFileSync(f2, w2);
+    await inp.uploadFile(f2);
+    await p.waitForSelector('.pick .wave', { timeout: 10000 }).catch(() => {});
+    const rg = await text(p, '.pick .range').catch(() => '');
+    t(`传一段：长于十秒先挑哪十秒，框落在最响那段（${rg}）`, /第 4\.0–14\.0 秒/.test(rg));
+    await p.evaluate(() => [...document.querySelectorAll('.pick .btn')].find((b) => b.textContent.includes('不要了')).click());
+    await sleep(400);
+    t('传一段：挑段时点「不要了」，什么都没刻', !(await p.$('.pick')) && !(await p.$('.rec-sheet')));
     await inp.uploadFile(f);   // 还在晨兴的地点页：地点应预选为晨兴
     await p.waitForFunction(() => /上传/.test(document.querySelector('.press span')?.textContent || ''), { timeout: 8000 }).catch(() => {});
     t('传一段：刻钮写着正在刻上传的那一段', /上传/.test(await text(p, '.press')));
