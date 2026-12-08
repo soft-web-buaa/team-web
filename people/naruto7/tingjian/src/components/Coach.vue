@@ -10,6 +10,7 @@ const KEY = 'tj-guided';
 const STEPS = [
   { sel: '.press', say: '按住这颗钮，录下此刻的十秒，松手就刻进盘里。' },
   { sel: null, say: '点任何一栋楼，听别人在那里留下的声音。' },
+  { sel: '.top .seal-chip', opt: true, say: '用学号盖个章：你刻的盘、写的帖子都记在你名下，换手机、换电脑都认得回来。不盖也能听、能刻。' },
   { sel: '.top .help', say: '哪里不懂，点这里。还有些东西藏得比较深，这里也给了提示。' },
 ];
 const route = useRoute();
@@ -40,7 +41,11 @@ function place() {
   const W = Math.min(300, innerWidth - 24), cx = Math.max(12, Math.min(innerWidth - W - 12, r.left + r.width / 2 - W / 2));
   card.value = r.top > innerHeight / 2 ? { left: `${cx}px`, bottom: `${innerHeight - r.top + 16}px`, width: `${W}px` } : { left: `${cx}px`, top: `${r.bottom + 16}px`, width: `${W}px` };
 }
-function next() { if (step.value >= STEPS.length - 1) done(); else { step.value++; place(); } }
+function next() {   // opt 的一步：页面上没有那个东西（线上没开盖章）就跳过
+  let i = step.value + 1;
+  while (i < STEPS.length && STEPS[i].opt && !document.querySelector(STEPS[i].sel)) i++;
+  if (i >= STEPS.length) done(); else { step.value = i; place(); }
+}
 function done() { step.value = -1; seen = true; try { localStorage.setItem(KEY, '1'); } catch { /* 隐私模式 */ } }
 const onResize = () => { if (step.value >= 0) place(); };
 addEventListener('resize', onResize);

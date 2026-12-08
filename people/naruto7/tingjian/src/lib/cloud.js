@@ -67,5 +67,8 @@ export async function request(method, path, body = null, { timeout = 9000, creat
     clearTimeout(timer);
   }
 }
-export const audioUrl = (id) => `${apiBase()}/discs/${encodeURIComponent(id)}/audio${cachedKey ? `?k=${cachedKey}` : ''}`;
+export const audioUrl = (id, v = 0) => {   // v：声音换过几次（补磨人声），换了就换个地址
+  const q = [cachedKey ? `k=${cachedKey}` : '', v ? `v=${v}` : ''].filter(Boolean).join('&');
+  return `${apiBase()}/discs/${encodeURIComponent(id)}/audio${q ? `?${q}` : ''}`;
+};
 export const photoUrl = (id, which = 'thumb') => `${apiBase()}/photos/${encodeURIComponent(id)}/${which}${cachedKey ? `?k=${cachedKey}` : ''}`;

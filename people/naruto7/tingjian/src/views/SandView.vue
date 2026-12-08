@@ -1,9 +1,9 @@
 <script setup>
-// 听见校园 · 沙画（#/sand，不进导航；入口在晨兴音乐厅、「关于」、声纹旁）。
+// 听见校园 · 沙画（#/sand，不进导航；入口在晨兴音乐厅、「关于」、声谱旁）。
 // 唱片上盖一块中心夹住的铝板，放一个单音，沙停在不振的线上。图形由板方程解出（scripts/chladni-modes.py），沙怎么跳见 lib/chladni.js。
 // 组长 11-30：用合成音，不打科普的旗号，放在合适的位置待人用。拨盘从 134 Hz 起（再低的三个振型，笔记本和手机喇叭放不出来）；
 // 两个振型频率挨着时照实显示叠在一起的图，旁边说一句。
-// ?f= 直接拨到这个频率；?peak=&from= 是从某段声音来的：按它最响的频率落到最近的振型（声纹旁的入口）
+// ?f= 直接拨到这个频率；?peak=&from= 是从某段声音来的：按它最响的频率落到最近的振型（声谱旁的入口）
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Paper from '../components/Paper.vue';

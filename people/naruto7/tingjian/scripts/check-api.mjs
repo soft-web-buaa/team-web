@@ -59,6 +59,24 @@ t('改谁听得到：只认 public / private', (await call('PUT', '/api/discs/ds
   const r2 = await call('PUT', '/api/discs/ds-test-0010/visibility', { visibility: 'private' });
   t('再改回只给自己：别人又取不到', r2.status === 200 && (await call('GET', '/api/discs/ds-test-0010/audio', null, B)).status === 404);
 }
+{
+  // 人声保护（12-08）：voice 照存；别人能举报一张盘，满三人先收起；口令能换掉声音
+  const VK = '7'.repeat(16), ADMIN = { 'x-ks-admin': 'adm' };
+  const v1 = await call('POST', '/api/discs', { id: 'ds-test-0101', placeId: 'XY01', voice: 'blurred', audio: wav(3) }, VK);
+  const v2 = await call('POST', '/api/discs', { id: 'ds-test-0102', placeId: 'XY01', voice: 'whatever', audio: wav(3) }, VK);
+  t('人声：voice 照存，认不得的记成空', v1.status === 201 && v1.json.disc.voice === 'blurred' && v2.status === 201 && v2.json.disc.voice === null);
+  t('举报盘：自己的不行', (await call('POST', '/api/discs/ds-test-0101/report', {}, VK)).status === 400);
+  const r1 = await call('POST', '/api/discs/ds-test-0101/report', {}, B), r2 = await call('POST', '/api/discs/ds-test-0101/report', {}, B);
+  t('举报盘：同一个人举报两次只算一次', r1.status === 200 && r1.json.held === false && r2.json.held === false);
+  await call('POST', '/api/discs/ds-test-0101/report', {}, C);
+  const r3 = await call('POST', '/api/discs/ds-test-0101/report', {}, D);
+  t('举报盘：三个人举报先收起，别人取不到，作者还听得到', r3.json.held === true && (await call('GET', '/api/discs/ds-test-0101/audio', null, B)).status === 404 && (await call('GET', '/api/discs/ds-test-0101/audio', null, VK)).status === 200);
+  t('换声音：没有口令 403', (await call('POST', '/api/admin/discs/ds-test-0102/audio', { audio: wav(3), voice: 'blurred' }, VK)).status === 403);
+  const rp = await call('POST', '/api/admin/discs/ds-test-0102/audio', { audio: wav(2.5), voice: 'blurred' }, VK, ADMIN);
+  const lv = (await call('GET', '/api/discs', null, B)).json.discs.find((d) => d.id === 'ds-test-0102');
+  t('换声音：有口令就换，记成磨过，av 加一', rp.status === 200 && !!lv && lv.voice === 'blurred' && lv.av === 1 && Math.abs(lv.seconds - 2.5) < 0.01);
+  for (const id of ['ds-test-0101', 'ds-test-0102']) await call('DELETE', `/api/discs/${id}`, null, VK);
+}
 const au = await call('GET', '/api/discs/ds-test-0001/audio', null, B);
 t('取声音：WAV', au.status === 200 && au.buffer.toString('ascii', 0, 4) === 'RIFF');
 T += 200 * 86400000;   // 过了开封日

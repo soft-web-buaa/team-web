@@ -8,8 +8,9 @@
 //   GET    /api/auth/me    POST /api/auth/logout    PUT /api/auth/sig（落款跟着账号走）
 //   GET    /api/discs                         公开的声片（不含别人的心事盘、没到期的时间胶囊），带同听数、回声数
 //   GET    /api/discs/:id/audio               这张的声音（WAV）
-//   POST   /api/discs                         刻一张：{ id, placeId, note, author, visibility, capsuleUntil, at, audio(base64 WAV) }
+//   POST   /api/discs                         刻一张：{ id, placeId, note, author, visibility, capsuleUntil, at, voice, audio(base64 WAV) }；voice 是刻的人在设备上对人声做了什么：blurred 磨掉 / kept 保留原声 / none 没听出人声 / unchecked 没检查成
 //   DELETE /api/discs/:id                     只有作者能删；回声、同听一并删
+//   POST   /api/discs/:id/report              举报一张盘（比如录到了别人说话）；不同的人满 3 次先收起
 //   PUT    /api/discs/:id/visibility          只有作者能改谁听得到：{ visibility: 'public' | 'private' }
 //   POST   /api/discs/:id/heard               我也听过（再点一次取消）
 //   GET    /api/discs/:id/echoes              一张声片上的回声（含「后来」，带 later: true）
@@ -29,6 +30,7 @@
 //   DELETE /api/albums/:id  /api/tracks/:id   建的人删合辑；放的人或建的人拿出一段
 //   GET    /api/admin/pending                 审核：待审照片（请求头 x-ks-admin = 环境变量 KS_ADMIN_TOKEN）
 //   POST   /api/admin/photos/:id              { status: 'ok' | 'pending' | 'removed' }
+//   POST   /api/admin/discs/:id/audio         换掉一张盘的声音 { audio, voice }（补磨人声；原声先备份在本机）
 //   POST   /api/admin/collector               { by, name?, home? }  采集人的署名真名、是否同意上首页「那一晚」
 import { ECHO_MAX, LATER_MAX, NAME_MAX, CONSENT_VERSION, PHOTO, LIMITS, validateLine, validateField, cleanField } from '../src/kesheng/web/contract.js';
 import { inspectJpeg, cleanJpeg } from '../src/kesheng/web/jpeg-clean.js';
@@ -41,6 +43,7 @@ import crypto from 'node:crypto';
 const KEY_RE = /^[0-9a-f]{16}$/;
 const GATHER = 'gather';   // 采集入馆的盘挂在这个键上：不是 16 位十六进制，任何设备都冒充不了
 const ID = { disc: /^ds-[a-z0-9-]{6,40}$/, echo: /^ec-[a-z0-9-]{6,40}$/, photo: /^ph-[a-z0-9-]{6,40}$/ };
+const VOICE = new Set(['blurred', 'kept', 'none', 'unchecked']);   // 人声保护（12-08）：刻的人在设备上对人声做了什么
 // 地点编号：XY01–XY19（11-29 地点扩到 18 处、11-30 逸夫科学馆进地点；原来写死 16，XY17 以后的刻盘、采集都会被拒）
 const PLACES = new Set(Array.from({ length: 19 }, (_, i) => `XY${String(i + 1).padStart(2, '0')}`));
 export const DISC = { maxSec: 10.5, minSec: 0.8, maxBytes: 1100 * 1024, noteMax: 40, perMin: 3, perDay: 30, capsuleMaxDays: 400 };
@@ -99,7 +102,7 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
     return {
       id: d.id, placeId: d.placeId, at: d.at, slot: d.slot, hour: d.hour, semester: d.semester, week: d.week, seconds: d.seconds, db: d.db ?? null,
       note: d.note || '', author: author(d.author), visibility: d.visibility, capsuleUntil: d.capsuleUntil || null,
-      locked: !!locked(d), mine, tier: 'real', ...(d.src ? { src: { by: d.src.by, name: d.src.name || '', spot: d.src.spot || '', home: !!d.src.home } } : {}), ...extra,
+      locked: !!locked(d), mine, tier: 'real', voice: d.voice || null, av: d.av || 0, ...(d.src ? { src: { by: d.src.by, name: d.src.name || '', spot: d.src.spot || '', home: !!d.src.home } } : {}), ...extra,
     };
   }
   function cleanAuthor(a, key) {
@@ -260,6 +263,20 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
           await store.put('discs', d);
           return ok({ disc: discView(d, '', { heard: 0, echoes: 0 }) }, 201);
         }
+        // 补磨人声（12-08）：换掉一张盘的声音，别的不动；av 加一，前端换个地址取，不吃浏览器里缓存的旧声音
+        if (method === 'POST' && (m = path.match(/^\/api\/admin\/discs\/(ds-[a-z0-9-]{6,40})\/audio$/))) {
+          const b = body || {};
+          const d = await store.get('discs', m[1]);
+          if (!d || d.status === 'removed') return err(404, '没有这张声片。');
+          const audio = b64(b.audio);
+          if (!audio || audio.length > DISC.maxBytes) return err(400, '声音文件缺失或太大。');
+          const w = inspectWav(audio);
+          if (!w.ok) return err(400, w.error);
+          const ref = await store.putFile(`discs/${d.id}.wav`, audio, 'audio/wav');
+          const nd = { ...d, audio: ref, seconds: Math.round(w.seconds * 100) / 100, db: w.db, voice: b.voice === null ? null : VOICE.has(b.voice) ? b.voice : d.voice || null, av: (d.av || 0) + 1 };
+          await store.put('discs', nd);
+          return ok({ disc: discView(nd, '') });
+        }
         if (method === 'DELETE' && (m = path.match(/^\/api\/admin\/discs\/(ds-[a-z0-9-]{6,40})$/))) {
           const d = await store.get('discs', m[1]);
           if (!d) return err(404, '没有这张声片。');
@@ -341,7 +358,7 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
         const h = hourOf(at), sem = semesterOf(at, calendar);
         const ref = await store.putFile(`discs/${b.id}.wav`, audio, 'audio/wav');
         const d = { id: b.id, key, placeId: b.placeId, at, hour: Math.round(h * 100) / 100, slot: slotOfHour(h), semester: sem.key, week: sem.week, seconds: Math.round(w.seconds * 100) / 100, db: w.db,
-          note, author: a.author, visibility, capsuleUntil, status: 'ok', audio: ref, createdAt: iso() };
+          note, author: a.author, visibility, capsuleUntil, voice: VOICE.has(b.voice) ? b.voice : null, status: 'ok', audio: ref, createdAt: iso() };
         await store.put('discs', d);
         return ok({ disc: discView(d, key, { heard: 0, echoes: 0 }) }, 201);
       }
@@ -426,6 +443,16 @@ export function createApi({ store, now = () => Date.now(), review = false, admin
         await store.del('echoes', e.id);
         for (const r of await store.list('reports', { echoId: e.id })) await store.del('reports', r.id);
         return ok({});
+      }
+      // 举报一张盘（12-08 人声保护：录到了别人说话、留了不该留的原声）：和回声一样，不同的人满三次先收起，作者自己还看得到
+      if (method === 'POST' && (m = path.match(/^\/api\/discs\/(ds-[a-z0-9-]{6,40})\/report$/))) {
+        const d = await store.get('discs', m[1]);
+        if (!d || !discVisible(d, key)) return err(404, '没有这张声片。');
+        if (d.key === key) return err(400, '自己刻的直接删掉就行。');
+        await store.put('reports', { id: `${d.id}_${key}`, echoId: d.id, kind: 'discs', key, at: iso() });
+        const n = (await store.list('reports', { echoId: d.id })).length;
+        if (n >= LIMITS.reportsToHold && d.status !== 'held') await store.put('discs', { ...d, status: 'held' });
+        return ok({ held: n >= LIMITS.reportsToHold });
       }
       if (method === 'POST' && (m = path.match(/^\/api\/echoes\/(ec-[a-z0-9-]{6,40})\/report$/))) {
         const e = await store.get('echoes', m[1]);

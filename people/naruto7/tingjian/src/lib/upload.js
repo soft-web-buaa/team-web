@@ -54,6 +54,7 @@ export function cutUpload(s, label = '上传的一段') {
 
 /** 一个文件从选中到刻上盘。 */
 export async function uploadFile(file, place = null) {
+  import('./vad.js').then((v) => v.warm()).catch(() => {});   // 人声检查要的模型：挑段、刻的时候先载上
   if (ui.rec.state !== 'idle') { say('正在刻，等这一张刻完。'); return; }
   if (ui.take) { say('刚刻的那张还没处理：发出去，或者不要了，再传下一段。'); return; }
   if (ui.pick) { say('上一段还没挑好刻哪十秒。'); return; }

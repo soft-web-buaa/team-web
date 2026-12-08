@@ -9,7 +9,7 @@ import RingWood from '../components/RingWood.vue';
 import EchoBand from '../components/EchoBand.vue';
 import AddToAlbum from '../components/AddToAlbum.vue';
 import PaperSlip from '../components/PaperSlip.vue';
-import { L, atPlace, placeLine, placeLede, play, isPublic, toggleHeard, toggleFav, isFav, title, laterOf, addLater, removeLater, dropEcho, say } from '../lib/library.js';
+import { L, atPlace, placeLine, placeLede, play, isPublic, toggleHeard, toggleFav, isFav, title, laterOf, addLater, removeLater, dropEcho, say, reportDisc } from '../lib/library.js';
 import { request, photoUrl } from '../lib/cloud.js';
 import { soundOf } from '../lib/audio.js';
 import { loudestOfPcm } from '../lib/voiceprint.js';
@@ -26,6 +26,9 @@ const facts = computed(() => L.facts[pid.value] || []);
 const photos = ref([]);
 const sleeve = computed(() => photos.value.find((p) => p.state === 'ok'));
 const playingHere = computed(() => L.playing && L.playing.placeId === pid.value ? L.playing : null);
+// 这张的人声是怎么处理的（12-08 人声保护）；别人的真实录音都能举报
+const VLINE = { blurred: '人声磨掉了：听得出有人在说话，听不出是谁、说了什么。', kept: '保留了原声：刻的人确认过说话的人同意。' };
+const vline = (e) => VLINE[e.voice] || '';
 const neighbors = computed(() => L.places.filter((p) => p.z === place.value?.z && p.id !== pid.value));
 // 「后来」：正在放的这张盘旁边叠着的纸签（最新在上）；我的盘多一颗「写一句后来」。
 const laters = computed(() => { void L.version; return playingHere.value ? laterOf(playingHere.value.id) : []; });
@@ -90,6 +93,7 @@ const n = (k) => all.value.filter((e) => e.tier === k).length;
     <template v-if="playingHere">
       <p class="h3">正在放</p>
       <p class="now-title show">{{ title(playingHere) }}</p>
+      <p v-if="playingHere.tier === 'real' && (vline(playingHere) || (!playingHere.mine && !playingHere.local))" class="fine vline">{{ vline(playingHere) }}<button v-if="!playingHere.mine && !playingHere.local" type="button" class="link" @click="reportDisc(playingHere)">举报这张</button></p>
       <EchoBand />
       <button type="button" class="link fine" :disabled="sanding" @click="toSand(playingHere)">{{ sanding ? '在量这段声音……' : '拿这段最响的那个音做一幅沙画 →' }}</button>
       <div v-if="playingHere.tier !== 'archival'" class="row" style="margin-top: 12px">
@@ -149,6 +153,8 @@ const n = (k) => all.value.filter((e) => e.tier === k).length;
 
 <style scoped>
 .now-title { font: 21px/1.4 var(--f-show); letter-spacing: .02em; margin: 0; }
+.vline { margin: 4px 0 0; }
+.vline .link { margin-left: 8px; }
 .sleeve { position: relative; margin: 0 0 8px; }
 .sleeve img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; display: block; }
 .sleeve .tier { position: absolute; left: 8px; top: 8px; background: var(--paper); }

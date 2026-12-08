@@ -77,7 +77,7 @@ class ScratchProcessor extends AudioWorkletProcessor {
       const fc = 300 + Math.min(1, Math.abs(r)) * 17700;
       const a = 1 - Math.exp((-2 * Math.PI * fc) / sampleRate);
       this.lp += a * (s - this.lp);
-      out[i] = this.lp;
+      out[i] = this.hold ? this.lp : this.lp * Math.min(1, r * r);   // 电机起转、刹停时音量跟着转速走，没有那一声闷「呜」（组员 12-02：开头一段噪音）
       this.pos += r * step;
       if (this.pos >= n) this.pos -= n;
       else if (this.pos < 0) this.pos += n;

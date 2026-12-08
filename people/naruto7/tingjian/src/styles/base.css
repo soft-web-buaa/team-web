@@ -109,6 +109,8 @@ a { color: inherit; }
 .seal-chip:hover { box-shadow: var(--edge), 0 1px 1px rgb(0 0 0 / .05), 0 12px 30px -14px rgb(0 0 0 / .34); }
 .seal-chip .slotlet { width: 14px; height: 20px; border: 1px dashed currentColor; border-radius: 2px; opacity: .65; }
 .seal-chip:not(.on) span { font: 14px/1 var(--f-show); letter-spacing: .2em; }
+.seal-chip:not(.on) { background: var(--seal, #B23A2E); color: #FFF7EC; box-shadow: 0 1px 1px rgb(0 0 0 / .08), 0 10px 26px -12px color-mix(in srgb, var(--seal, #B23A2E) 75%, transparent); }   /* 12-08 组长：盖章要显眼，让人觉得这是自己能上手的 */
+.seal-chip:not(.on) .slotlet { opacity: .9; }
 .help { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 999px; color: var(--ink); font: 17px/1 var(--f-show); text-decoration: none; }
 .help:hover, .help.router-link-active { box-shadow: var(--edge), 0 1px 1px rgb(0 0 0 / .05), 0 12px 30px -14px rgb(0 0 0 / .34); }
 /* 要盖章才往下走的那条：顶栏下面，不自己消失 */

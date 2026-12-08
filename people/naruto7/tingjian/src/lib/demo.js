@@ -401,6 +401,55 @@ async function finaleBell(a, t) {
   return { id: e.id };
 }
 
+// 大班展示（12-09）：放一段史料，声音从 at 那一处传开（史料本身不挂在地点上，声场要一个声源）
+async function arcAt(a, t) {
+  if (!(await ensureStage(t))) throw new Error('舞台还没搭好');
+  await home(t);
+  stopAll();
+  const e = entryById(String(a.id || 'arc-oral-ep1-125'));
+  if (!e) throw new Error('没有这段史料');
+  const at = L.placeById.has(String(a.at)) ? String(a.at) : 'XY16';
+  const x = { ...e, placeId: at };
+  if (!(await startClip(x, t))) throw new Error('这段史料放不出来');
+  await waitEnd(x, t);
+  return { id: e.id, at };
+}
+
+// 人声保护（12-09 大班展示）：拿一段史料当「刚传上来的一段」，走真的刻、检测、标红；先放原声，再放磨过的那一版。不发出去
+let demoTake = false;
+async function guardCmd(a, t) {
+  if (!(await ensureStage(t))) throw new Error('舞台还没搭好');
+  await home(t);
+  stopAll();
+  if (ui.take) { ui.take = null; await nextTick(); }
+  const e = entryById(String(a.id || 'arc-oral-ep1-125'));
+  if (!e || !e.url) throw new Error('没有这段史料');
+  const blob = await (await fetch(e.url)).blob();
+  if (dead(t)) return null;
+  const { uploadFile, cutPicked } = await import('./upload.js');
+  demoTake = true;
+  emit({ ev: 'guard', phase: 'carve' });
+  await uploadFile(new File([blob], `${e.no || e.id}.mp3`, { type: blob.type || 'audio/mpeg' }), L.placeById.has(String(a.place)) ? String(a.place) : 'XY16');
+  if (ui.pick) await cutPicked(0);
+  // 刻完纸就出来，原声跟着自己放；人声检查在放的时候做完
+  if (!(await waitFor(() => !!document.querySelector('.rec-sheet .vg'), 30000, t))) throw new Error('纸没出来');
+  emit({ ev: 'guard', phase: 'orig' });
+  if (!(await waitFor(() => !document.querySelector('.rec-sheet .vg.checking'), 40000, t))) throw new Error('人声检查没做完');
+  const vg = document.querySelector('.rec-sheet .vg');
+  emit({ ev: 'guard', phase: vg.classList.contains('found') ? 'found' : 'none', line: (vg.querySelector('.vg-h') || {}).textContent || '' });
+  if (!vg.classList.contains('found')) return { found: false };
+  await waitFor(() => !stage.playing(), 13000, t);
+  if (!(await sleepT(700, t))) return null;
+  const b = [...document.querySelectorAll('.rec-sheet .vg button')].find((x) => x.textContent.includes('听磨过'));
+  if (!b) throw new Error('找不到「听磨过的这一版」');
+  b.click();
+  await waitFor(() => stage.playing(), 3000, t);
+  emit({ ev: 'guard', phase: 'blur' });
+  await waitFor(() => !stage.playing(), 13000, t);
+  emit({ ev: 'guard', phase: 'end' });
+  return { found: true };
+}
+
 async function cmdStop() {
   stopAll();
   return {};
@@ -416,11 +465,14 @@ const RUN = {
   community: (a, t) => routeOf(a, t, '/community', 'community', 'community'),
   mine: (a, t) => routeOf(a, t, '/mine', 'mine', 'mine'),
   home: (a, t) => routeOf(a, t, '/', 'home', 'home'),
+  place: (a, t) => routeOf(a, t, `/place/${L.placeById.has(String(a.id)) ? a.id : 'XY02'}`, 'place', 'place'),
+  arc: arcAt, guard: guardCmd,
   sand, 'finale-live': finaleLive, 'finale-bell': finaleBell, stop: cmdStop,
 };
 async function run(cmd, args, from) {
   if (cmd === 'stop') {                 // 停：不等前面的长命令，马上断电
     if (token) token.cancelled = true;
+    if (demoTake) { demoTake = false; ui.take = null; ui.pick = null; }   // 人声演示传上来的那段：不发出去，收掉
     token = null;
     emit({ ev: 'ack', cmd });
     stopAll();

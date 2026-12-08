@@ -11,6 +11,6 @@ onMounted(probe);
   <button v-if="S.account || S.open" type="button" class="seal-chip" :class="{ on: !!S.account }" :title="S.account ? `已用学号 ${S.account.sid} 盖章` : WHY" :aria-label="S.account ? `已用学号 ${S.account.sid} 盖章，去刻声卡` : `用学号给刻声卡盖章。${WHY}`" @click="ask()">
     <SealMark v-if="S.account" :size="24" />
     <i v-else class="slotlet" aria-hidden="true"></i>
-    <span>{{ S.account ? S.account.sid : '盖章' }}</span>
+    <span>{{ S.account ? S.account.sid : '学号盖章' }}</span>
   </button>
 </template>

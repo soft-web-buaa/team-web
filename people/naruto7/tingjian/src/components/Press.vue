@@ -18,6 +18,7 @@ const dash = computed(() => C * (1 - Math.min(1, ui.rec.n / (MAX * ui.rec.fs))))
 const label = computed(() => (ui.rec.state === 'opening' ? '在开麦克风' : ui.rec.state === 'rec' && ui.rec.src === 'upload' ? `正在刻上传的那一段 · ${(ui.rec.n / ui.rec.fs).toFixed(1)} 秒` : ui.rec.state === 'rec' ? (mode === 'toggle' ? '再按一次停' : `松手就停 · ${(ui.rec.n / ui.rec.fs).toFixed(1)} 秒`) : '按住　刻十秒'));
 
 async function start(m) {
+  import('../lib/vad.js').then((v) => v.warm()).catch(() => {});   // 人声检查要的模型：边录边载，松手时多半已经好了
   if (ui.rec.state !== 'idle') { if (ui.rec.state === 'rec' && mode === 'toggle') stop(); return; }
   if (ui.take) { say('刚刻的那张还没处理：发出去，或者不要了，再刻下一张。'); return; }
   if (ui.pick) { say('传上来的那段还没挑好刻哪十秒。'); return; }

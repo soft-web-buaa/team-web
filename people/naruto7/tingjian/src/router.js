@@ -32,7 +32,7 @@ const router = createRouter({
     { path: '/lab', name: 'lab', component: LabView, meta: { title: '样张', mode: 'home' } },
     { path: '/about', name: 'about', component: AboutView, meta: { title: '关于', mode: 'home' } },
     { path: '/guide', name: 'guide', component: GuideView, meta: { title: '说明', mode: 'home' } },   // 顶栏右上「？」进：两个动作、四个板块、藏起来的东西
-    { path: '/sand', name: 'sand', component: SandView, meta: { title: '沙画', mode: 'sand' } },   // 不进导航：入口在晨兴音乐厅、「关于」、声纹旁
+    { path: '/sand', name: 'sand', component: SandView, meta: { title: '沙画', mode: 'sand' } },   // 不进导航：入口在晨兴音乐厅、「关于」、声谱旁
     { path: '/:rest(.*)*', redirect: '/' },
   ],
   scrollBehavior: () => ({ top: 0 }),

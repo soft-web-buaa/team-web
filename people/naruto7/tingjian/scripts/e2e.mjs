@@ -38,7 +38,7 @@ async function open(ctx, url, { screen = false, w = 1440, h = 900, coach = false
   page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`));
   page.on('requestfailed', (r) => { if (!/favicon/.test(r.url())) problems.push(`[requestfailed] ${r.url()}`); });
   if (!screen) await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('tj-entered', '1'); } catch { /* */ } });
-  if (!coach) await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tj-guided', '1'); } catch { /* */ } });   // 第一次来的三步提示：只在专门那一段看
+  if (!coach) await page.evaluateOnNewDocument(() => { try { localStorage.setItem('tj-guided', '1'); localStorage.setItem('tj-seal-nudge', '1'); } catch { /* */ } });   // 第一次来的三步提示：只在专门那一段看
   await page.goto(base + url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__stage && window.__stage.frames > 2, { timeout: 60000 });
   return page;
@@ -152,7 +152,7 @@ console.log('— 1a. 直接进去');
   // 自己开页面、等久一点：前面几节的页面还开着，软件渲染下舞台起得慢（open() 的 60 秒不够）；出错只记不通过，不打断后面
   const q = await K.newPage();
   q.setDefaultTimeout(150000);
-  await q.evaluateOnNewDocument(() => { try { localStorage.setItem('tj-guided', '1'); } catch { /* */ } });
+  await q.evaluateOnNewDocument(() => { try { localStorage.setItem('tj-guided', '1'); localStorage.setItem('tj-seal-nudge', '1'); } catch { /* */ } });
   try {
     await q.setViewport({ width: 1440, height: 900 });
     await q.bringToFront();
@@ -622,6 +622,7 @@ t('A 真删：云上的声音取不到了', left === 404);
 // —— 7a. 第一次来：三步提示、说明页（12-02）——
 console.log('— 7a. 第一次来');
 {
+  await p.goto('about:blank');   // 同 7b：A 还在软件渲染，新开的页等不到三帧；7b 的 go() 会重新进站
   const G1 = await browser.createBrowserContext();
   const gp = await open(G1, '?h=10#/', { coach: true });
   await until(gp, () => !!document.querySelector('.coach'), null, 30000);

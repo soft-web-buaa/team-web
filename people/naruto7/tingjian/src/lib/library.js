@@ -123,7 +123,7 @@ function upsertReal(d) {
   const fields = { tier: 'real', placeId: d.placeId, place: p ? p.name : '', zoneId: p ? p.z : null, at: d.at, hour: d.hour, slot: d.slot, semester: d.semester, week: d.week, seconds: d.seconds, db: d.db ?? null,
     note: d.note, author: d.author && (d.author.grade || d.author.dept || d.author.name) ? d.author : null, src: d.src || null, mine: d.mine, heard: d.heard || 0, heardByMe: !!d.heardByMe, echoN: d.echoes || 0,
     laterN: L.later[d.id] ? L.later[d.id].length : (d.laterN || 0),
-    visibility: d.visibility, capsuleUntil: d.capsuleUntil, locked: d.locked, url: cloud.audioUrl(d.id), day: dayKey(d.at), local: false };
+    visibility: d.visibility, capsuleUntil: d.capsuleUntil, locked: d.locked, voice: d.voice || null, url: cloud.audioUrl(d.id, d.av), day: dayKey(d.at), local: false };
   if (e) Object.assign(e, fields);
   else { e = reactive({ id: d.id, ...fields }); byId.set(d.id, e); L.entries = sortAt([...L.entries, e]); }
   if (!e.no) e.no = realNo(d);
@@ -135,7 +135,7 @@ function addLocal(p) {
   if (byId.has(d.id)) return;
   const b = bj(d.at), sem = semesterOf(d.at, L.cal), pl = L.placeById.get(d.placeId);
   const e = reactive({ id: d.id, tier: 'real', placeId: d.placeId, place: pl ? pl.name : '', zoneId: pl ? pl.z : null, at: d.at, hour: b.h, slot: slotOfHour(b.h), semester: sem.key, week: sem.week,
-    seconds: p.seconds, note: d.note, author: d.author, mine: true, heard: 0, echoN: 0, visibility: d.visibility, capsuleUntil: d.capsuleUntil, local: p.state === 'rejected' ? 'rejected' : 'pending', error: p.error || '', wav: p.disc.audio, day: dayKey(d.at) });
+    seconds: p.seconds, note: d.note, author: d.author, mine: true, heard: 0, echoN: 0, visibility: d.visibility, capsuleUntil: d.capsuleUntil, voice: d.voice || null, local: p.state === 'rejected' ? 'rejected' : 'pending', error: p.error || '', wav: p.disc.audio, day: dayKey(d.at) });
   e.no = realNo(e);
   byId.set(d.id, e);
   L.entries = sortAt([...L.entries, e]);
@@ -413,7 +413,7 @@ export function setSignature(f) { L.identity = saveIdentity(f); }
 export function exportCard() { const id = ensureMe(); return new Blob([cardFile(id)], { type: 'application/json' }); }
 export function importCard(text) { L.identity = importIdentity(text); location.reload(); }
 
-/** take = { pcm, fs, at(Date) }；draft = { placeId, note, visibility, capsuleUntil }。返回新的条目（先是「待发出」）。 */
+/** take = { pcm, fs, at(Date) }；draft = { placeId, note, visibility, capsuleUntil, voice }。返回新的条目（先是「待发出」）。 */
 export async function publish(take, draft) {
   if (!L.placeById.has(draft.placeId)) throw new Error('先选一个地点。');
   if (draft.note) { const bad = validateLine(draft.note, 40); if (bad) throw new Error(`一句话：${bad}`); }
@@ -424,7 +424,7 @@ export async function publish(take, draft) {
   for (let i = 0; i < wav.length; i += 0x8000) s += String.fromCharCode.apply(null, wav.subarray(i, i + 0x8000));
   const id = rid('ds');
   const item = { id, kind: 'disc', state: 'pending', at: new Date().toISOString(), seconds: n / take.fs,
-    disc: { id, placeId: draft.placeId, note: (draft.note || '').trim(), author: authorOf(me), visibility: draft.visibility === 'private' ? 'private' : 'public', capsuleUntil: draft.capsuleUntil || null, at: take.at.toISOString(), audio: btoa(s) } };
+    disc: { id, placeId: draft.placeId, note: (draft.note || '').trim(), author: authorOf(me), visibility: draft.visibility === 'private' ? 'private' : 'public', capsuleUntil: draft.capsuleUntil || null, voice: draft.voice || null, at: take.at.toISOString(), audio: btoa(s) } };
   await outbox.put(item);
   L.pending = [...L.pending, item];
   addLocal(item);
@@ -449,6 +449,20 @@ export async function deleteDisc(e) {
 }
 
 /** 改谁听得到（只有刻它的人能改）：还在发件箱里的只改发件箱那一份，发出去时就是新的；已经在云上的问服务端。 */
+/** 举报别人的一张盘（录到了别人说话之类）：满三个人先收起。 */
+export async function reportDisc(e) {
+  const r = await cloud.request('POST', `/discs/${encodeURIComponent(e.id)}/report`, {}, { create: true });
+  if (!r.ok) { say(r.error || '没举报成，连上网络再试。'); return false; }
+  if (r.json.held) {
+    byId.delete(e.id);
+    L.entries = L.entries.filter((x) => x.id !== e.id);
+    if (L.playing && L.playing.id === e.id) L.playing = null;
+    pushToStage();
+    L.version++;
+  }
+  say(r.json.held ? '已经三个人举报了，这张先收起来。' : '收到了。满三个人举报，这张会先收起来。');
+  return true;
+}
 export async function setVisibility(e, vis) {
   const v = vis === 'private' ? 'private' : 'public';
   if (e.local) {
