@@ -6,6 +6,7 @@ import * as stage from '../stage/stage.js';
 import { ensureCtx, shutterClick } from './audio.js';
 import { clock, cnHour } from './clock.js';
 import { L, title } from './library.js';
+import { seasonOf } from '../kesheng/web/plan3d/model.js';
 
 export const SNAP = reactive({ phase: 'idle', preview: null, photo: null, line: '', sub: '', meta: null, at: null });
 const PV = 512;
@@ -17,7 +18,8 @@ export async function shoot() {
   const g = pv.getContext('2d'); g.fillStyle = '#1B1E24'; g.fillRect(0, 0, PV, PV);
   const d = new Date();
   Object.assign(SNAP, { preview: markRaw(pv), photo: null, meta: null, at: d, phase: 'develop' });
-  SNAP.line = `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${cnHour(clock.shown)} · ${stage.season()}`;
+  // 季节按拍的这一天算（12-08 组长：要对得上真实的日期）。场景里的树跟着正在放的那张盘走，放 2008 年 8 月那张时是夏天
+  SNAP.line = `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${cnHour(clock.shown)} · ${seasonOf(d) || stage.season()}`;
   SNAP.sub = L.playing ? `正在放：${title(L.playing)}` : '学院路 · 听见校园';
   try {
     const x = await stage.takePhoto({ preview: pv });
