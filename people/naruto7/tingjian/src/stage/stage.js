@@ -8,7 +8,8 @@ import { build, setTier, fitDpr, tier as tierNow, TIERS, RIN, ROUT, RP, PR, LAMP
 import { cutWhole, GrooveCutter, TURN, TEX_W, BANDS, R0, R1, PITCH, MAX_SEC } from '../kesheng/web/groove.js';
 import { semesterBands, bandLayout, bandAt } from '../kesheng/web/plan3d/bands.js';
 import { rigFor } from '../kesheng/web/plan3d/light-rig.js';
-import { SCENERY, crownPick, seasonOf } from '../kesheng/web/plan3d/model.js';
+import { SCENERY, SEASONS, crownPick, seasonOf } from '../kesheng/web/plan3d/model.js';
+import { buildSnowfall } from './snowfall.js';
 import { clock, toHex, tokensAt, wrap, cnHour } from '../lib/clock.js';
 import * as audio from '../lib/audio.js';
 import { paintGround, paintMedal, medalSpec } from './ground.js';
@@ -937,6 +938,10 @@ function stepLight(now, T = toks(), { force = false, bg = true } = {}) {
 // —— 四季：校园的景跟着正在放的那张录下的月份走；没有就照今天 ——
 let seasonCur = null;
 const hidden = new THREE.Matrix4().makeScale(0, 0, 0), tint = new THREE.Color();
+// 积雪、飘雪的目标量：换季时不跳，frame 里一秒多渐变过去
+let snowTo = 0, snowFirst = true, idleAt = 0;
+// ?season=冬：不管放的是哪张盘，场景都按这一季（看效果、截图用）
+const SEASON_Q = (() => { try { const s = new URLSearchParams(location.search).get('season'); return SEASONS.includes(s) ? s : null; } catch { return null; } })();
 function applySeason(name) {
   if (seasonCur === name) return;
   seasonCur = name;
@@ -957,7 +962,7 @@ function applySeason(name) {
   for (const z of G.seasonal) for (const t of z.tints) {
     if (t.mat === z.tileMat) t.on.set(Sx.tile); else if (t.mat === z.roadMat) t.on.set(Sx.road); else if (t.mat === z.greenMat) t.on.set(Sx.green);
   }
-  G.snowU.value = Sx.snow;
+  snowTo = Sx.snow;
 }
 export const season = () => seasonCur;
 
@@ -1499,8 +1504,20 @@ function frame(now) {
   if (!(G.renderPass && G.renderPass.split)) stepLight(now);
   G.changer.update({ entries: S.leafList, onPlate: plateH, night: G.U.uNight.value, dt, t: sw ? now - sw.t0 : null });
   stepShutter(now, dt);
-  const at = current && current.e.at ? current.e.at : current && current.e.date ? `${current.e.date}T12:00:00` : null;
-  applySeason((at && seasonOf(at)) || seasonOf(new Date()) || '秋');
+  // 季节（12-08 组长：「这个冬天、那个冬天」都下雪）：正在放（或刚停不到 4 秒）的那张盘是哪一季，场景就是哪一季；没在放，回到今天
+  const spinning = playing();
+  if (spinning) idleAt = 0; else if (!idleAt) idleAt = now;
+  const held = current && (spinning || now - idleAt < 4000);
+  const at = !held ? null : current.e.at ? current.e.at : current.e.date ? `${current.e.date}T12:00:00` : null;
+  applySeason(SEASON_Q || (at && seasonOf(at)) || seasonOf(new Date()) || '秋');
+  if (snowFirst) { G.snowU.value = snowTo; snowFirst = false; }
+  G.snowU.value += (snowTo - G.snowU.value) * (1 - Math.exp(-dt / 1.4));
+  {
+    const k = Math.min(1, G.snowU.value / SCENERY['冬'].snow);
+    G.snow.update({ dt, amount: S.mode === 'sand' ? 0 : k, night: G.U.uNight.value, paused: reduced, px: G.renderer.getPixelRatio() });
+    if (G.field.ok) G.field.snow(k);   // 新雪吸声：余响短一截、传不远
+    audio.snowStep(k);                 // 耳机里高频压下去一截，听着闷
+  }
   // 移轴：焦平面落在镜头看的那一点；地点模式下虚得多，盘面退成模糊的轮廓
   v3.copy(controls.target).project(G.camera);
   const focus = (v3.y + 1) / 2, dist = camD;
@@ -1617,6 +1634,7 @@ export async function init(canvasNode, labelsNode, campus) {
   G = await build(canvas, campus, { tier: t, pause });
   G.setPlate(plateText(plateH));
   G.field = createField(G.renderer, campus, { n: lite ? 256 : 512 });
+  G.snow = buildSnowfall(G.scene, { n: lite ? 5000 : 14000 });
   if (G.field.ok) audio.setWallAt(G.field.wallAt);
   G.inlay = buildInlay({ scene: G.scene, campus, LABEL_R });
   G.sand = createSand({ scene: G.scene, RP });

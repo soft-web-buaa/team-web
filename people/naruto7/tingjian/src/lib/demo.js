@@ -14,6 +14,7 @@ import * as stage from '../stage/stage.js';
 import * as audio from './audio.js';
 import { loudestOfPcm } from './voiceprint.js';
 import { SNAP, shoot, close as closeSnap } from './snap.js';
+import { seasonOf } from '../kesheng/web/plan3d/model.js';
 import { walkBegin, walkStep, walkFinish } from './walk.js';
 
 const PARENT = window.parent !== window;      // 在 iframe 里：键交给幻灯片，不再自己走命令
@@ -478,6 +479,10 @@ async function photo(a, t) {
   await home(t);
   stopAll();
   if (!(await toHour(a, t))) return null;
+  if (a.today) {   // 夜那一站：盘停下四秒，场景回到今天（冬天就下雪）；等雪落满了再按快门
+    await waitFor(() => stage.season() === seasonOf(new Date()), 9000, t);
+    if (!(await sleepT(2800, t))) return null;
+  }
   if (!(await sleepT(Math.max(0, Number(a.wait) || 0), t))) return null;
   shoot().catch(() => { /* 下面等不到 done 会报错 */ });
   if (!(await waitFor(() => SNAP.phase === 'done', 15000, t))) { if (dead(t)) return null; throw new Error('相纸没冲出来'); }

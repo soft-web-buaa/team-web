@@ -20,7 +20,9 @@ export function createSpatial(ctx, input, { wallAt }) {
   input.connect(lp);
   lp.connect(pan).connect(wet).connect(out);
   lp.connect(dry).connect(out);
-  out.connect(ctx.destination);
+  // 下雪（12-08）：新雪吸声，高频压下去一截，听着闷（audio.snowStep 每帧给雪量）
+  const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 2000; shelf.gain.value = 0;
+  out.connect(shelf).connect(ctx.destination);
   const L = ctx.listener, f = new THREE.Vector3(), u = new THREE.Vector3(), tmp = new THREE.Vector3();
   const set = (p, v) => { if (p && p.setTargetAtTime) p.setTargetAtTime(v, ctx.currentTime, 0.06); };
   let k = 0, walls = 0, gain = 1;
@@ -56,6 +58,6 @@ export function createSpatial(ctx, input, { wallAt }) {
     set(lp.frequency, Math.max(900, cut));
     set(out.gain, 1 - k + k * gain * (1 - 0.06 * Math.min(4, walls)));
   }
-  return { step, get walls() { return walls; }, get k() { return k; }, get cutoff() { return lp.frequency.value; } };
+  return { step, snow: (s) => set(shelf.gain, -9 * s), get walls() { return walls; }, get k() { return k; }, get cutoff() { return lp.frequency.value; } };
 }
 export { EAR_H };

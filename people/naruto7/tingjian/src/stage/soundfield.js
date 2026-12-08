@@ -236,6 +236,8 @@ export function createField(renderer, campus, { n = 512 } = {}) {
   }
   return {
     ok: true, step, tap, start, stop, anchor, probe, N, mask: maskTex,
+    /** 下雪（0–1）：新雪吸声，余响短一截、传不远（振幅半衰期从 1.1 秒缩到 0.4 秒左右） */
+    snow(k) { mat.uniforms.uDamp.value = 1 - Math.exp((-dt * Math.LN2) / (HALF_LIFE / (1 + 1.7 * k))); },
     /** 世界坐标 (x, z) 是不是在楼里（墙图，空间声隔墙用） */
     wallAt: (x, z) => { const i = Math.floor((x - x0) * px), j = Math.floor((z - z0) * px); return i >= 0 && j >= 0 && i < N && j < N && wall[j * N + i] > 0.5; },
     get gen() { return gen; }, get at() { return at; },

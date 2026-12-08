@@ -36,6 +36,7 @@ const c = computed(() => { void L.version; return siteCounts(); });
     <p class="h3">素材</p>
     <ul class="fine src">
       <li>地图：© OpenStreetMap contributors（ODbL 1.0）；校园体量参考 MrRoam/buaa-xueyuan-campus-3d。楼高是估算，分区是示意。</li>
+      <li>地点页冬天的雪景照片（图书馆、主楼东面、航空航天博物馆、逸夫楼西侧）：来自北京航空航天大学官网。</li>
       <li>博物馆门外的露天展机（{{ PLANES.length }} 架）：低多边形模型，CC BY 3.0，改成了卡纸的颜色。<template v-for="(p, i) in PLANES" :key="p.file">{{ i ? '；' : '' }}{{ p.name }}，作者 {{ p.by }}，<a :href="p.src" target="_blank" rel="noreferrer">Poly Pizza</a></template>。馆外有展机是真的，但地图上没有每一架的位置，摆的地方和机型都是示意。</li>
       <li>校门的位置和四周的路名：OpenStreetMap（2026-11-25 的数据）。</li>
       <li>字：朱雀仿宋（SIL OFL 1.1），按页面用到的字做了子集。</li>

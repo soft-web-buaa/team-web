@@ -138,3 +138,10 @@ export function encodeWav(pcm, fs, toFs = 24000) {
   for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 0x7fff, true);
   return new Uint8Array(buf);
 }
+
+// 下雪（stage 每帧给 0–1）：交给空间声把高频压下去；变化不到 2% 不动
+let snowK = -1;
+export function snowStep(k) {
+  if (!spatial || !spatial.snow || Math.abs(k - snowK) < 0.02) return;
+  snowK = k; spatial.snow(k);
+}

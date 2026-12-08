@@ -13,6 +13,7 @@ import { L, atPlace, placeLine, placeLede, play, isPublic, toggleHeard, toggleFa
 import { request, photoUrl } from '../lib/cloud.js';
 import { soundOf } from '../lib/audio.js';
 import { loudestOfPcm } from '../lib/voiceprint.js';
+import { seasonOf } from '../kesheng/web/plan3d/model.js';
 
 const route = useRoute(), router = useRouter();
 const pid = computed(() => route.params.id);
@@ -25,6 +26,10 @@ const zone = computed(() => place.value && L.zones.find((z) => z.id === place.va
 const facts = computed(() => L.facts[pid.value] || []);
 const photos = ref([]);
 const sleeve = computed(() => photos.value.find((p) => p.state === 'ok'));
+// 冬天（按今天）：四栋楼放一张雪后的照片，来自北航官网（12-08 组长给的）
+const SNOW = { XY01: '图书馆', XY02: '主楼东面', XY05: '航空航天博物馆', XY19: '逸夫楼西侧' };
+const snowShot = computed(() => (seasonOf(new Date()) === '冬' && SNOW[pid.value]
+  ? { src: `${import.meta.env.BASE_URL}snow/${pid.value}.jpg`, cap: `雪后的${SNOW[pid.value]}` } : null));
 const playingHere = computed(() => L.playing && L.playing.placeId === pid.value ? L.playing : null);
 // 这张的人声是怎么处理的（12-08 人声保护）；别人的真实录音都能举报
 const VLINE = { blurred: '人声磨掉了：听得出有人在说话，听不出是谁、说了什么。', kept: '保留了原声：刻的人确认过说话的人同意。' };
@@ -85,6 +90,10 @@ const n = (k) => all.value.filter((e) => e.tier === k).length;
     <h1 class="h1">{{ place.name }}</h1>
     <p class="lede">{{ placeLede(pid) }}</p>
     <p v-if="pid === 'XY04'" class="fine"><RouterLink to="/sand" class="tap">在音乐厅，让唱盘唱一个音：沙画 →</RouterLink></p>
+    <div v-if="snowShot" class="sleeve">
+      <img :src="snowShot.src" :alt="snowShot.cap" loading="lazy">
+      <span class="tier">{{ snowShot.cap }} · 图：北航官网</span>
+    </div>
     <div v-if="sleeve" class="sleeve">
       <img :src="photoUrl(sleeve.id, 'full')" alt="这里的一张照片（来自社区）" loading="lazy">
       <span class="tier">来自社区</span>

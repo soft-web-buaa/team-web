@@ -454,12 +454,13 @@ function buildGroundDetail() {
 
 // —— 地面：路、铺地、草、球场。同一张灰度图集（R 沥青 / G 铺地砖 / B 草），各取一路，
 //      再按十分之一的比例采一次当大尺度的斑驳（一处磨损、一片深草）。同样远看淡出，只管明暗和粗糙度。
-function surfaceTex(mat, chan, scale, { amt = 0.4, rgh = 0.14, stripe = 0, ao = 0 } = {}) {
+function surfaceTex(mat, chan, scale, { amt = 0.4, rgh = 0.14, stripe = 0, ao = 0, snow = 0 } = {}) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSurfT = TEX.ground; sh.uniforms.uSurfOn = TEX.groundOn;
     sh.uniforms.uChan = { value: chan }; sh.uniforms.uScl = { value: scale };
     sh.uniforms.uAmt = { value: amt }; sh.uniforms.uRgh = { value: rgh }; sh.uniforms.uStripe = { value: stripe };
     sh.uniforms.uGD = GD.tex; sh.uniforms.uGDe = GD.ext; sh.uniforms.uAOk = { value: ao };
+    sh.uniforms.uSnow = snowU; sh.uniforms.uSnowK = { value: snow };
     sh.uniforms.uFT = FIELD.tex; sh.uniforms.uFE = FIELD.ext; sh.uniforms.uFK = FIELD.k; sh.uniforms.uFC = FIELD.col; sh.uniforms.uFG = FIELD.gain; sh.uniforms.uFN = FIELD.now; sh.uniforms.uFI = FIELD.iso;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSLoc;')
@@ -468,10 +469,20 @@ function surfaceTex(mat, chan, scale, { amt = 0.4, rgh = 0.14, stripe = 0, ao = 
       .replace('#include <common>', `#include <common>
         varying vec3 vSLoc; uniform sampler2D uSurfT, uGD; uniform vec3 uGDe;
         uniform float uSurfOn, uChan, uScl, uAmt, uRgh, uStripe, uAOk;
+        uniform float uSnow, uSnowK;
+        float snH(vec2 i) { return fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453); }
+        float snN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(snH(i), snH(i + vec2(1.0, 0.0)), f.x), mix(snH(i + vec2(0.0, 1.0)), snH(i + vec2(1.0, 1.0)), f.x), f.y); }
         uniform sampler2D uFT; uniform vec3 uFE, uFC; uniform float uFK, uFG, uFN, uFI;
         float surfCh(vec4 c) { return uChan < 0.5 ? c.r : (uChan < 1.5 ? c.g : c.b); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (uAOk > 0.001) diffuseColor.rgb *= mix(1.0, texture2D(uGD, (vSLoc.xz - uGDe.xy) * uGDe.z).r, uAOk);   // 楼脚、树下的接触影
+        if (uSnow > 0.001 && uSnowK > 0.0) {   // 积雪（12-08）：大块盖白，薄的地方露底色；路上碾过、踩过，留得少些（uSnowK）
+          float sn = snN(vSLoc.xz * 0.045) * 0.65 + snN(vSLoc.xz * 0.23) * 0.35;
+          float cover = uSnow * uSnowK * smoothstep(0.2, 0.56, sn + (uSnow - 0.5) * 0.45);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.87, 0.895, 0.93), cover);   // 雪偏一点冷，和奶白的楼分得开
+          roughnessFactor = mix(roughnessFactor, 0.92, cover);
+        }
         if (uSurfOn > 0.5) {
           vec2 uv = vSLoc.xz * uScl;
           float e = max(fwidth(uv.x), fwidth(uv.y));
@@ -503,24 +514,43 @@ function surfaceTex(mat, chan, scale, { amt = 0.4, rgh = 0.14, stripe = 0, ao = 
           totalEmissiveRadiance += uFC * lit * lit * 0.05 * uFK;
         }`);
   };
-  mat.customProgramCacheKey = () => 'ks-surf-v3';
+  mat.customProgramCacheKey = () => 'ks-surf-v4';
   return mat;
+}
+
+/** 树冠积雪（12-08）：冠顶朝上的那一面盖白，雪量和屋顶同一个 uSnow。叠在 mat() 原来的 onBeforeCompile 后面 */
+function snowCap(m) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uSnow = snowU;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vUpN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvUpN = normal.y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vUpN; uniform float uSnow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.935, 0.955), uSnow * 0.92 * smoothstep(0.1, 0.7, vUpN));');
+  };
+  m.customProgramCacheKey = () => (key ? key.call(m) : '') + '|snowcap';
+  return m;
 }
 
 /** 水面：两道交叉的细波纹把法线弄皱一点，影棚的软箱就碎成一片一片的反光；不引入时间，特写里也不会「动」得不自然。 */
 function waterize(mat) {
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uSnow = snowU;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWLoc;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWLoc = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWLoc;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWLoc; uniform float uSnow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.69, 0.77), uSnow);')
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal = normalize(normal + vec3(
           sin(vWLoc.x * 0.55 + vWLoc.z * 0.21) * 0.16 + sin(vWLoc.x * 1.7 - vWLoc.z * 0.9) * 0.06, 0.0,
           cos(vWLoc.z * 0.63 - vWLoc.x * 0.27) * 0.16 + cos(vWLoc.z * 1.3 + vWLoc.x * 1.1) * 0.06));`);
   };
-  mat.customProgramCacheKey = () => 'ks-water-v1';
+  mat.customProgramCacheKey = () => 'ks-water-v2';
   return mat;
 }
 
@@ -2188,16 +2218,16 @@ function buildCampus() {
       tints.push({ mat: mt, on: new THREE.Color(color), dim: new THREE.Color(dim), sel: sel && new THREE.Color(sel) });
       return mt;
     };
-    const tileMat = surfaceTex(mat(SCENERY['秋'].tile, { roughness: 0.95 }, '#5C636D', '#B9B6AC'), 1, 1 / 5.2, { amt: 0.46, rgh: 0.1, ao: 1 });
-    const roadMat = surfaceTex(mat(SCENERY['秋'].road, { roughness: 0.95, ...(DISC_PAL ? DISC_PAL.road : {}) }, '#8A9199'), 0, 1 / 7, { amt: 0.36, rgh: 0.12, ao: 0.85 });
-    const greenMat = surfaceTex(mat(SCENERY['秋'].green, {}, '#6C7775'), 2, 1 / 3.4, { amt: 0.6, rgh: 0.08, ao: 0.8 });
+    const tileMat = surfaceTex(mat(SCENERY['秋'].tile, { roughness: 0.95 }, '#5C636D', '#B9B6AC'), 1, 1 / 5.2, { amt: 0.46, rgh: 0.1, ao: 1, snow: 0.7 });
+    const roadMat = surfaceTex(mat(SCENERY['秋'].road, { roughness: 0.95, ...(DISC_PAL ? DISC_PAL.road : {}) }, '#8A9199'), 0, 1 / 7, { amt: 0.36, rgh: 0.12, ao: 0.85, snow: 0.5 });
+    const greenMat = surfaceTex(mat(SCENERY['秋'].green, {}, '#6C7775'), 2, 1 / 3.4, { amt: 0.6, rgh: 0.08, ao: 0.8, snow: 1 });
     seasonal.push({ tints, tileMat, roadMat, greenMat });
     const pitchMat = surfaceTex(mat(DISC_PAL ? DISC_PAL.pitch : '#5E9A5A', {}, '#5B6968'), 2, 1 / 3.4, { amt: 0.5, rgh: 0.08, stripe: 1, ao: 0.5 });
     const trackMat = surfaceTex(mat(DISC_PAL ? DISC_PAL.track : '#B85C45', {}, '#6B6466'), 0, 1 / 5, { amt: 0.28, rgh: 0.1, ao: 0.6 });
     seasonal.at(-1).pitchMat = pitchMat; seasonal.at(-1).trackMat = trackMat;
     const bldMat = mat('#FFFFFF', { roughness: 0.78, vertexColors: true }, '#A3A9B1');
     windowize(bldMat);
-    const treeMat = mat('#FFFFFF', { roughness: 0.88, vertexColors: true }, '#7F8890');
+    const treeMat = snowCap(mat('#FFFFFF', { roughness: 0.88, vertexColors: true }, '#7F8890'));
     const edgeMat = new THREE.LineBasicMaterial({ color: COL.ink, transparent: true, opacity: 0.32 });
     const lineMat = new THREE.LineBasicMaterial({ color: COL.paper, transparent: true, opacity: 0.85 });
     seasonal.at(-1).lineMat = lineMat;   // 画线不受光：stage.js 每帧按天光压暗，免得夜里一圈白线亮着
