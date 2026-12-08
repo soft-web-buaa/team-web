@@ -13,6 +13,7 @@ import { clock, goHour, backToNow, cnHour } from './clock.js';
 import * as stage from '../stage/stage.js';
 import * as audio from './audio.js';
 import { loudestOfPcm } from './voiceprint.js';
+import { SNAP, shoot, close as closeSnap } from './snap.js';
 import { walkBegin, walkStep, walkFinish } from './walk.js';
 
 const PARENT = window.parent !== window;      // 在 iframe 里：键交给幻灯片，不再自己走命令
@@ -60,6 +61,7 @@ function stopAll() {
   try { stopQueue(); } catch { /* 没在排队 */ }
   try { stopRadio(); } catch { /* 没开电台 */ }
   try { stage.setMotor(false); } catch { /* 舞台还没搭好 */ }
+  try { closeSnap(); } catch { /* 没有相纸 */ }
 }
 const stageReady = () => !!(window.__stage && window.__stage.revealed);
 const frameOk = () => !!(window.__stage && window.__stage.frames > 0);
@@ -114,6 +116,15 @@ async function goRoute(path, mode, t) {
   return true;
 }
 async function home(t) { return goRoute('/', 'home', t); }
+// 大班展示（12-09）屏风线路：先把钟拨到 a.h，不回此刻，下一站接着拨。wait 为假时不等颜色走完
+async function toHour(a, t, wait = true) {
+  const h = Number(a.h);
+  if (a.h == null || !Number.isFinite(h)) return true;
+  goHour(h, { source: 'pick', label: cnHour(h), dur: 1400 });
+  return wait ? sleepT(1500, t) : !dead(t);
+}
+// 进楼会自动放这栋楼的一张盘；线路上只放挑过的史料，等它响起来就关掉（1.5 秒没响也关一次）
+async function hush(t) { await waitFor(() => stage.playing(), 1500, t); stopAll(); }
 
 function pick(list) { for (const id of list) { const e = id && entryById(id); if (e) return e; } return null; }
 async function startClip(e, t) {
@@ -171,6 +182,7 @@ async function screen(a, t) {
   fire(b, 'pointerup');
   // 松手后 App.enter 会开此刻电台；马上关掉，屏风上那段口述自己放完就好
   stopRadio();
+  if (a.quiet) stopAll();     // 线路第一站：屏风上的口述只听几秒，午那一站再完整放
   if (!held) return null;      // 被 stop 打断：松手收场，别再往下走
   if (ui.screen) { const skip = document.querySelector('.screen .skip'); if (skip) skip.click(); }
   await waitFor(() => !ui.screen, 5000, t);
@@ -365,7 +377,13 @@ async function routeOf(a, t, path, mode, name) {
 
 async function sand(a, t) {
   if (!(await ensureStage(t))) throw new Error('舞台还没搭好');
-  const peak = Number(a.peak) || lastPeak || 802;    // 802 Hz 落在一条清楚的节线上；有录音就用录音最响的频率
+  let peak = Number(a.peak) || 0;
+  if (!peak && a.of) {    // 拿某一段史料最响的频率（和刻声单上「它最响的是」同一个算法）
+    const e = entryById(String(a.of));
+    if (e) { try { const s = await audio.soundOf(e); peak = Math.round(loudestOfPcm(s.pcm, s.fs)) || 0; } catch { /* 解不出来就用默认 */ } }
+    if (dead(t)) return null;
+  }
+  peak = peak || lastPeak || 802;    // 802 Hz 落在一条清楚的节线上；有录音就用录音最响的频率
   try {
     await router.push({ path: '/sand', query: { peak: String(peak), from: '答辩现场' } });
   } catch { /* 已经在沙画 */ }
@@ -402,13 +420,16 @@ async function finaleBell(a, t) {
 }
 
 // 大班展示（12-09）：放一段史料，声音从 at 那一处传开（史料本身不挂在地点上，声场要一个声源）
+// view:'place' 时进楼放（楼的特写，四周有声场的圈）；h 先拨钟
 async function arcAt(a, t) {
   if (!(await ensureStage(t))) throw new Error('舞台还没搭好');
-  await home(t);
-  stopAll();
   const e = entryById(String(a.id || 'arc-oral-ep1-125'));
   if (!e) throw new Error('没有这段史料');
   const at = L.placeById.has(String(a.at)) ? String(a.at) : 'XY16';
+  if (!(await toHour(a, t, false))) return null;
+  if (a.view === 'place') { await goRoute(`/place/${at}`, 'place', t); await hush(t); } else await home(t);
+  stopAll();
+  if (!(await sleepT(600, t))) return null;
   const x = { ...e, placeId: at };
   if (!(await startClip(x, t))) throw new Error('这段史料放不出来');
   await waitEnd(x, t);
@@ -421,6 +442,7 @@ async function guardCmd(a, t) {
   if (!(await ensureStage(t))) throw new Error('舞台还没搭好');
   await home(t);
   stopAll();
+  if (clock.source === 'pick') { backToNow(800); if (!(await sleepT(900, t))) return null; }   // 屏风线路把钟拨到了夜里：先回此刻
   if (ui.take) { ui.take = null; await nextTick(); }
   const e = entryById(String(a.id || 'arc-oral-ep1-125'));
   if (!e || !e.url) throw new Error('没有这段史料');
@@ -450,6 +472,24 @@ async function guardCmd(a, t) {
   return { found: true };
 }
 
+// 夜那一站：拍一张拍立得（和唱机上的快门是同一个 shoot），相纸冲好再回 done；下一条命令或 stop 时收起
+async function photo(a, t) {
+  if (!(await ensureStage(t))) throw new Error('舞台还没搭好');
+  await home(t);
+  stopAll();
+  if (!(await toHour(a, t))) return null;
+  if (!(await sleepT(Math.max(0, Number(a.wait) || 0), t))) return null;
+  shoot().catch(() => { /* 下面等不到 done 会报错 */ });
+  if (!(await waitFor(() => SNAP.phase === 'done', 15000, t))) { if (dead(t)) return null; throw new Error('相纸没冲出来'); }
+  return { line: SNAP.line };
+}
+async function hourCmd(a, t) {
+  if (!(await ensureStage(t))) throw new Error('舞台还没搭好');
+  if (a.now) { backToNow(1600); await sleepT(1700, t); return { now: true }; }
+  if (!(await toHour(a, t))) return null;
+  return { h: Number(a.h) };
+}
+
 async function cmdStop() {
   stopAll();
   return {};
@@ -465,7 +505,13 @@ const RUN = {
   community: (a, t) => routeOf(a, t, '/community', 'community', 'community'),
   mine: (a, t) => routeOf(a, t, '/mine', 'mine', 'mine'),
   home: (a, t) => routeOf(a, t, '/', 'home', 'home'),
-  place: (a, t) => routeOf(a, t, `/place/${L.placeById.has(String(a.id)) ? a.id : 'XY02'}`, 'place', 'place'),
+  place: async (a, t) => {
+    if (!(await toHour(a, t, false))) return null;
+    const r = await routeOf(a, t, `/place/${L.placeById.has(String(a.id)) ? a.id : 'XY02'}`, 'place', 'place');
+    if (a.quiet) await hush(t);
+    return r;
+  },
+  hour: hourCmd, photo,
   arc: arcAt, guard: guardCmd,
   sand, 'finale-live': finaleLive, 'finale-bell': finaleBell, stop: cmdStop,
 };
