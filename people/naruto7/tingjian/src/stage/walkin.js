@@ -53,7 +53,7 @@ const WALKKEY = { w: 'f', W: 'f', ArrowUp: 'f', s: 'b', S: 'b', ArrowDown: 'b', 
 
 export function createWalkin(ctx) {
   const { G, S, canvas, play, heroPose, controls, limits, EX, LIFT, markResize, gold, curSeason, dirty } = ctx;
-  // mode：off 没进去 / down 正在落下去 / walk 走 / tween 走向一张照片的机位 / photo 照片显出来了 / up 正在升回去
+  // mode：off 没进去 / down 正在落下去 / walk 走 / tween 走向一张照片的机位 / photo 照片显出来了 / up 正在升回去 / rail 走镜头轨道
   const st = { mode: 'off', down: null, pid: null, i: -1, places: {}, marks: new Map(), fov0: 28, minD0: 18, fovA: null, seq: 0, hidden: [], inset: null,
     p: { x: 0, y: 0, yaw: 0, pitch: 0, e: EYE }, fov: 60, keys: {}, auto: null, tw: null, walls: null, home: null, drag: null, treeAt: null, decks: [], ramps: [] };
   let lay = (() => { try { const q = new URLSearchParams(location.search).get('wlay'); return LAYS.includes(q) ? q : 'c'; } catch { return 'c'; } })();
@@ -357,7 +357,7 @@ export function createWalkin(ctx) {
     img.src = bg.src = srcOf(st.i);
     fit(s);
     img.style.setProperty('--roll', s.roll + 'deg');
-    cap.innerHTML = `${p.name} · ${s.label || ''}<small>${p.by}${s.date ? ' · ' + s.date : ''}</small>`;
+    cap.innerHTML = `${p.name} · ${s.label || ''}<small>${s.by || p.by}${s.date ? ' · ' + s.date : ''}</small>`;
     const nb = neighbors(st.i);
     bar.innerHTML = '';
     for (const [k, txt] of MOVES) if (nb[k]) bar.appendChild(btn(txt, () => hop(nb[k].j)));
@@ -418,6 +418,55 @@ export function createWalkin(ctx) {
     if (!s || st.mode !== 'off') return;
     begin(pid); st.i = i; preload(i); clearNear(s.x, s.y, 14);
     land(s.x, s.y, s.e, s.yaw, s.pitch, camFov(s), develop);
+  }
+
+  // ---------------------------------------------------------------- 镜头轨道（组长 12-09：展示尽量现场跑、视频托底；展示完当彩蛋）
+  // keys：[{ t 秒, p: [东, 北, 离地米], yaw, pitch, fov?, roll?, still? }]：yaw 0 朝北、90 朝东，fov 竖向，roll 往右滚为正。
+  // 按真实时间走：掉帧只是少几帧，不变慢、不跳。每个量各做一条按时间的三次 Hermite：中间帧的斜率取两边斜率按时长加权，
+  // 两边走向相反或标了 still 时取 0，再夹在两边斜率的 3 倍以内（不冲过头）；首尾斜率 0，缓起缓停。
+  // o.downAt：第几秒才落进人眼世界（楼缩回真实高度、立面和地面出来、换走进去的光），之前是平时的纸模；o.end：最后停到这张照片的机位，停 o.hold 秒（默认 0.8）照片再显出来
+  function rail(pid, keys, o = {}) {
+    if (st.mode !== 'off' || !G.heroObj.get(pid) || !keys || keys.length < 2) return false;
+    begin(pid);
+    const K = keys.map((k) => ({ roll: 0, ...k })), s = o.end != null ? shotsOf(pid)[o.end] : null;
+    if (s) { st.i = o.end; preload(o.end); clearNear(s.x, s.y, 14); K.push({ t: K[K.length - 1].t + (o.settle ?? 2.4), p: [s.x, s.y, s.e], yaw: s.yaw, pitch: s.pitch, fov: camFov(s), roll: 0, still: true }); }
+    let fv = G.camera.fov;
+    K.forEach((k, j) => { if (k.fov == null) k.fov = fv; fv = k.fov; if (j) k.yaw = K[j - 1].yaw + ((((k.yaw - K[j - 1].yaw) % 360) + 540) % 360) - 180; });
+    const V = K.map((k) => [...k.p, k.yaw, k.pitch, k.fov, k.roll]);
+    const M = V.map((vv, j) => vv.map((x, c) => {
+      if (j === 0 || j === K.length - 1 || K[j].still) return 0;
+      const h0 = K[j].t - K[j - 1].t, h1 = K[j + 1].t - K[j].t, d0 = (x - V[j - 1][c]) / h0, d1 = (V[j + 1][c] - x) / h1;
+      if (d0 * d1 <= 0) return 0;
+      const m = (d0 * h1 + d1 * h0) / (h0 + h1);
+      return Math.sign(m) * Math.min(Math.abs(m), 3 * Math.min(Math.abs(d0), Math.abs(d1)));
+    }));
+    if (o.downAt > 0) st.down = null;
+    st.mode = 'rail'; st.auto = null; st.keys = {};
+    st.rail = { K, V, M, t0: null, downAt: o.downAt || 0, end: s ? o.end : null, hold: o.hold ?? 0.8, done: false };
+    return true;
+  }
+  function railAt(r, t) {
+    const { K, V, M } = r;
+    let j = 0; while (j < K.length - 2 && t > K[j + 1].t) j++;
+    const h = K[j + 1].t - K[j].t, s = Math.max(0, Math.min(1, (t - K[j].t) / h)), s2 = s * s, s3 = s2 * s;
+    const a = 2 * s3 - 3 * s2 + 1, b = s3 - 2 * s2 + s, c = -2 * s3 + 3 * s2, d = s3 - s2;
+    return V[j].map((x, i) => a * x + b * h * M[j][i] + c * V[j + 1][i] + d * h * M[j + 1][i]);
+  }
+  function railStep(now) {
+    const r = st.rail, pid = st.pid, end = r.K[r.K.length - 1].t;
+    if (r.t0 == null) r.t0 = now;
+    const t = Math.min(end, r.K[0].t + (now - r.t0) / 1000);
+    if (st.down !== pid && t >= r.downAt) st.down = pid;
+    const [x, y, z, yaw, pitch, fov, roll] = railAt(r, t), h = G.heroObj.get(pid), dir = dirOf(yaw, pitch);
+    G.camera.position.set(x, groundY(pid) - h.lift + z, -y);   // 离地按盘面量：落下来之前地点楼还提在台座上
+    controls.target.copy(G.camera.position).addScaledVector(dir, Math.min(150, Math.max(AHEAD, z * 0.6)));   // 目标点随高度放远，近裁剪面跟着它，高空不打架
+    G.camera.up.set(0, 1, 0).applyAxisAngle(dir, rad(roll));
+    if (Math.abs(G.camera.fov - fov) > 0.01) { G.camera.fov = fov; G.camera.updateProjectionMatrix(); }
+    st.p = { x, y, e: z, yaw: wrap(yaw), pitch };   // 中途按 Esc 退出时从这里升回去
+    if (t >= end && !r.done && (now - r.t0) / 1000 >= end - r.K[0].t + (r.end != null ? r.hold : 0)) {
+      r.done = true;
+      if (r.end != null) { st.fov = fov; G.camera.up.set(0, 1, 0); root.classList.add('is-on'); develop(); }
+    }
   }
   function ui() { if (!st.inset) return; hideUi(false); [S.inset, S.insetBottom] = st.inset; st.inset = null; markResize(); }
   function ctl() { limits(S.mode); controls.minDistance = st.minD0; canvas.style.transition = ''; }
@@ -587,6 +636,8 @@ export function createWalkin(ctx) {
       G.camera.updateProjectionMatrix();
       if (k >= 1) st.fovA = null;
     }
+    if (st.mode === 'rail') railStep(now);
+    else if (G.camera.up.y < 0.9999) G.camera.up.set(0, 1, 0);   // 轨道上滚转过，别的模式一律摆正
     if (st.tw) {
       const t = st.tw, k = Math.min(1, (now - t.t0) / t.dur), e = ease(k), a = t.from, b = t.to;
       st.p = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, e: a.e + (b.e - a.e) * e, yaw: wrap(a.yaw + (b.yaw - a.yaw) * e), pitch: a.pitch + (b.pitch - a.pitch) * e };
@@ -594,7 +645,7 @@ export function createWalkin(ctx) {
       if (k >= 1) { st.tw = null; if (t.then) t.then(); }
     } else if (st.mode === 'walk') step(dt);
     if (st.mode === 'walk' || st.mode === 'tween' || st.mode === 'photo') { controls.enabled = false; drive(); }
-    else if (st.mode === 'down' || st.mode === 'up') controls.enabled = false;
+    else if (st.mode === 'down' || st.mode === 'up' || st.mode === 'rail') controls.enabled = false;
     if (st.mode !== 'off' && st.mode !== 'up' && (S.mode !== 'place' || S.place !== st.pid)) hardExit();
   }
 
@@ -619,7 +670,7 @@ export function createWalkin(ctx) {
   function season() { const s = st.mode === 'photo' && shotsOf()[st.i]; return s && s.date ? seasonOfDay(s.date) : null; }
   function layout(x) { if (!LAYS.includes(x)) return lay; lay = x; root.className = root.className.replace(/lay-\w/, 'lay-' + x); if (st.mode === 'photo' && st.i >= 0) { const s = shotsOf()[st.i]; fit(s); st.fov = camFov(s); } return lay; }
 
-  return { tick, tap, enter, enterWalk, hop, exit, closePhoto, screenOf, season, layout, neighbors, on: () => st.mode !== 'off', down: (pid) => st.down === pid,
+  return { tick, tap, enter, enterWalk, rail, railing: () => st.mode === 'rail', hop, exit, closePhoto, screenOf, season, layout, neighbors, on: () => st.mode !== 'off', down: (pid) => st.down === pid,
     keys: (k) => Object.assign(st.keys, k), teleport: (x, y, yaw, pitch = 0) => { if (st.mode === 'walk') { st.p = { ...st.p, x, y, yaw, pitch, e: EYE + floorAt(x, y) }; st.auto = null; st.treeAt = null; } },
     state: () => ({ at: { x: st.p.x, y: st.p.y, e: st.p.e, yaw: st.p.yaw }, on: st.mode !== 'off', mode: st.mode, i: st.i, pid: st.pid, dev: root.classList.contains('is-dev'), n: shotsOf(st.pid || S.place).length,
       marks: (st.marks.get(st.mode === 'off' ? S.place : st.pid) || []).length, lay, chip: chip.classList.contains('is-show'),

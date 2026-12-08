@@ -1235,7 +1235,7 @@ function goTier(t) {
   quality.samples = []; quality.last = 0; quality.after = performance.now() + 1500;
 }
 function watchFrames(now) {
-  if (quality.pinned || now < quality.after || shot || sw || quality.samples.length >= 45) { quality.last = now; return; }
+  if (quality.pinned || now < quality.after || shot || sw || (wk && wk.railing()) || quality.samples.length >= 45) { quality.last = now; return; }
   if (quality.last) quality.samples.push(now - quality.last);
   quality.last = now;
   if (quality.samples.length < 45) return;
