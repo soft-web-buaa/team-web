@@ -8,10 +8,31 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { segFrame, bridgeBands } from '../kesheng/web/plan3d/model.js';
 
 const D_OUT = 0.45, D_GLASS = 0.18;
+// 走进去的玻璃映天空（组长 12-09：「整个效果比较平」，照片上的反差大半在玻璃上）：按视线的反射方向取天色，朝上是天、朝下是地面和对面的楼，
+// 斜着看反得多（菲涅耳）；每块玻璃明暗差一点（有的映天、有的透出屋里暗）。强度跟着走进去的程度（stage 每帧 skinSky），俯看、夜里不反。值是各种玻璃反多少
+const SKY_GLASS = { cglass: 1, dglass: 0.75, cspan: 0.6 };
+const SKY_U = { uRefl: { value: 0 }, uTop: { value: new THREE.Color('#4C9BEF') }, uHor: { value: new THREE.Color('#BFE0F8') }, uGnd: { value: new THREE.Color('#77746E') } };
+export function skinSky(k) { SKY_U.uRefl.value = k; }
+const paneVar = (n) => { const v = new Float32Array(n); for (let i = 0; i < n; i += 6) { const h = Math.sin((i / 6 + 1) * 12.9898) * 43758.5453; v.fill(h - Math.floor(h), i, i + 6); } return v; };   // 一块玻璃六个顶点一个值
+function skyGlass(m, s) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, SKY_U, { uS: { value: s } });
+    sh.vertexShader = 'attribute float aVar;\nvarying float vVar;\nvarying vec3 vWP, vWN;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n  vVar = aVar; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform float uRefl, uS;\nuniform vec3 uTop, uHor, uGnd;\nvarying float vVar;\nvarying vec3 vWP, vWN;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', [
+      'vec3 gV = normalize(cameraPosition - vWP), gN = normalize(vWN), gR = reflect(-gV, gN);',
+      'vec3 gE = gR.y > 0.0 ? mix(uHor, uTop, smoothstep(0.0, 0.65, gR.y)) : mix(uHor * 0.7, uGnd, smoothstep(0.0, 0.2, -gR.y));',
+      'float gK = clamp(uRefl * uS * (0.22 + 0.78 * pow(1.0 - clamp(dot(gN, gV), 0.0, 1.0), 3.0)) * (0.5 + 1.0 * vVar), 0.0, 0.9);',
+      'outgoingLight = mix(outgoingLight * mix(1.0, 0.78 + 0.42 * vVar, uRefl), gE, gK);',
+      '#include <opaque_fragment>'].join('\n'));
+  };
+  m.customProgramCacheKey = () => 'sky-glass';
+}
 
 export function buildSkins(buildings, skins, colors) {
   const C = { stone: '#DCCDB9', glass: '#3F5687', frame: '#EEE9E1', spandrel: '#56606F', base: '#A39C93', sill: '#E6DDD0',
     tile: '#55585C', tileMain: '#7E7A73', tileRed: '#8E4F42', cglass: '#41629A', cspan: '#2E4268', cframe: '#C3C7CC', cstone: '#CFC8BC', ccoff: '#A8A197', lawn: '#728E52', pave: '#B4B2AC', dglass: '#2F4C7A', wstone: '#E9E7E2', wframe: '#F4F4F2', rafter: '#C79A48', soffit: '#3E3A36', frieze: '#E6DCCB', orn: '#D2C6B2', band: '#7A746B', dentil: '#D8CFB8', ...colors };
+  C.creveal = '#' + new THREE.Color((colors && colors.cstone) || C.cstone).multiplyScalar(0.7).getHexString();   // 窗洞侧壁和窗头：背阴里比墙面暗一档，照片上的窗靠这道暗边读出是凹进去的
   const acc = Object.fromEntries(Object.keys(C).map((k) => [k, { p: [], n: [] }]));
   const group = new THREE.Group();
   for (const b of buildings) {
@@ -55,7 +76,11 @@ export function buildSkins(buildings, skins, colors) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(L.n, 3));
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: C[k], roughness: k === 'glass' ? 0.5 : 0.92, metalness: 0 }));
+    const sky = SKY_GLASS[k];
+    if (sky) g.setAttribute('aVar', new THREE.Float32BufferAttribute(paneVar(L.p.length / 3), 1));
+    const mat = new THREE.MeshStandardMaterial({ color: C[k], roughness: k === 'glass' ? 0.5 : 0.92, metalness: 0 });
+    if (sky) skyGlass(mat, sky);
+    const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     m.name = 'skin-' + k;
     group.add(m);
@@ -128,11 +153,11 @@ function box(list, w, s0, s1, z0, z1, d0, d1) {
 }
 // 一扇退进去的窗：四面窗洞侧壁、玻璃、窗框一圈、中梃和亮子横档、窗台
 function opening(acc, w, s0, s1, z0, z1, dFace, dGlass, sill = true) {
-  const st = acc.stone;
+  const st = acc.reveal || acc.stone;   // reveal：侧壁和窗头另给暗一档的（新主楼），窗台照旧
   quad(st, w.at(s0, z0, dGlass), w.at(s0, z0, dFace), w.at(s0, z1, dFace), w.at(s0, z1, dGlass), w.e);
   quad(st, w.at(s1, z0, dGlass), w.at(s1, z0, dFace), w.at(s1, z1, dFace), w.at(s1, z1, dGlass), w.e.clone().negate());
   quad(st, w.at(s0, z1, dGlass), w.at(s1, z1, dGlass), w.at(s1, z1, dFace), w.at(s0, z1, dFace), DOWN);
-  quad(st, w.at(s0, z0, dGlass), w.at(s1, z0, dGlass), w.at(s1, z0, dFace), w.at(s0, z0, dFace), UP);
+  quad(acc.stone, w.at(s0, z0, dGlass), w.at(s1, z0, dGlass), w.at(s1, z0, dFace), w.at(s0, z0, dFace), UP);
   if (acc.louver) {                                        // 百叶窗洞：里面一片深色，前面四道横百叶
     face(acc.soffit, w, s0, s1, z0, z1, dGlass);
     for (let k = 1; k <= 4; k++) { const z = z0 + ((z1 - z0) * k) / 5; face(acc.stone, w, s0, s1, z - 0.05, z + 0.05, dGlass + 0.12); }
@@ -170,8 +195,8 @@ function punched(acc, w, p, skip) {
     for (let j = 0; j < m; j++) {
       const c = off + p.bay * (j + 0.5), a = c - p.ww / 2, b2 = c + p.ww / 2;
       face(st, w, sPrev, a, zs, ze, D_OUT);
-      opening(acc, w, a, b2, zs, ze, D_OUT, D_GLASS);
-      if (zm) face(acc.frame, w, a, b2, zm - 0.12, zm + 0.12, D_GLASS + 0.03);   // 两层高的窗当中那道横梃（夹层楼板）
+      opening(acc, w, a, b2, zs, ze, D_OUT, p.dGlass ?? D_GLASS);
+      if (zm) face(acc.frame, w, a, b2, zm - 0.12, zm + 0.12, (p.dGlass ?? D_GLASS) + 0.03);   // 两层高的窗当中那道横梃（夹层楼板）
       sPrev = b2;
     }
     face(st, w, sPrev, s1, zs, ze, D_OUT);
@@ -273,9 +298,10 @@ function curtain(acc, w, p, skip) {
 // 山墙（短于 endMax 的边）是石墙开一列列百叶窗洞，靠一头一道通高的玻璃竖缝（「大台阶1」「大台阶3」）。
 // 长墙 12-08 按 720yun「新主楼」帧放大量：一格石框管两层，开间 4.2 米、窗 3.2 米宽；单层那排窗台 0.9、窗高 2.9。12-09 按同一帧投到 D 座北墙上再量（组长：窗之间的墙太宽）：
 // 上下两格之间的石带一共 1.4 米（原来窗台、窗头各让 1.4，叠起来 2.8），所以 sill2、head2 各 0.7；顶上一道 3.4 米的石压顶（par），最上一排窗到那儿为止
-export const XZL = { type: 'xzl', base: 0.8, bay: 4.2, ww: 3.2, wh: 2.9, sill: 0.9, sill2: 0.7, head2: 0.7, par: 3.4, edge: 1.6, endMax: 42, lbay: 1.8, lww: 0.8, lwh: 1.7, lsill: 0.9, ledge: 3.6 };
+// dGlass：玻璃退进石框多深（离卡纸墙 0.1 米，比外皮深 0.35；12-09 组长嫌平，原来同主楼退 0.27）
+export const XZL = { type: 'xzl', dGlass: 0.1, base: 0.8, bay: 4.2, ww: 3.2, wh: 2.9, sill: 0.9, sill2: 0.7, head2: 0.7, par: 3.4, edge: 1.6, endMax: 42, lbay: 1.8, lww: 0.8, lwh: 1.7, lsill: 0.9, ledge: 3.6 };
 function xzl(acc, w, p, skip, end) {
-  const A = { ...acc, stone: acc.cstone, glass: acc.cglass, frame: acc.cframe, sill: acc.cstone, lite: true };
+  const A = { ...acc, stone: acc.cstone, reveal: acc.creveal, glass: acc.cglass, frame: acc.cframe, sill: acc.cstone, lite: true };
   if (!end) {
     const hb = p.base ?? 0.8, fh = (p.top - hb) / p.floors, rows = [[hb, p.sill, p.wh, fh, 0]];
     for (let z = hb + fh; z < p.top - 0.5;) {

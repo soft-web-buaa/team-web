@@ -55,7 +55,7 @@ export function createWalkin(ctx) {
   const { G, S, canvas, play, heroPose, controls, limits, EX, LIFT, markResize, gold, curSeason, dirty } = ctx;
   // mode：off 没进去 / down 正在落下去 / walk 走 / tween 走向一张照片的机位 / photo 照片显出来了 / up 正在升回去 / rail 走镜头轨道
   const st = { mode: 'off', down: null, pid: null, i: -1, places: {}, marks: new Map(), fov0: 28, minD0: 18, fovA: null, seq: 0, hidden: [], inset: null,
-    p: { x: 0, y: 0, yaw: 0, pitch: 0, e: EYE }, fov: 60, keys: {}, auto: null, tw: null, walls: null, home: null, drag: null, treeAt: null, decks: [], ramps: [] };
+    p: { x: 0, y: 0, yaw: 0, pitch: 0, e: EYE }, fov: 60, keys: {}, auto: null, tw: null, walls: null, home: null, drag: null, treeAt: null, decks: [], ramps: [], also: [] };
   let lay = (() => { try { const q = new URLSearchParams(location.search).get('wlay'); return LAYS.includes(q) ? q : 'c'; } catch { return 'c'; } })();
   const v = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const isOn = () => st.mode !== 'off' && st.mode !== 'up';
@@ -424,10 +424,13 @@ export function createWalkin(ctx) {
   // keys：[{ t 秒, p: [东, 北, 离地米], yaw, pitch, fov?, roll?, still? }]：yaw 0 朝北、90 朝东，fov 竖向，roll 往右滚为正。
   // 按真实时间走：掉帧只是少几帧，不变慢、不跳。每个量各做一条按时间的三次 Hermite：中间帧的斜率取两边斜率按时长加权，
   // 两边走向相反或标了 still 时取 0，再夹在两边斜率的 3 倍以内（不冲过头）；首尾斜率 0，缓起缓停。
-  // o.downAt：第几秒才落进人眼世界（楼缩回真实高度、立面和地面出来、换走进去的光），之前是平时的纸模；o.end：最后停到这张照片的机位，停 o.hold 秒（默认 0.8）照片再显出来
+  // o.also：顺路经过的别的地点（[pid]），它们也换上人眼高度的立面、地面（组长 12-09：从主楼飞到新主楼，精修过的楼都用上）；
+  // o.settle：最后一个关键帧到照片机位用几秒（默认 2.4）；o.downAt：第几秒才落进人眼世界（楼缩回真实高度、立面和地面出来、换走进去的光），之前是平时的纸模；o.end：最后停到这张照片的机位，停 o.hold 秒（默认 0.8）照片再显出来
   function rail(pid, keys, o = {}) {
     if (st.mode !== 'off' || !G.heroObj.get(pid) || !keys || keys.length < 2) return false;
     begin(pid);
+    st.also = (o.also || []).filter((q) => q !== pid && G.heroObj.get(q) && placeOf(q));
+    for (const q of st.also) { skinFor(q); groundFor(q); }
     const K = keys.map((k) => ({ roll: 0, ...k })), s = o.end != null ? shotsOf(pid)[o.end] : null;
     if (s) { st.i = o.end; preload(o.end); clearNear(s.x, s.y, 14); K.push({ t: K[K.length - 1].t + (o.settle ?? 2.4), p: [s.x, s.y, s.e], yaw: s.yaw, pitch: s.pitch, fov: camFov(s), roll: 0, still: true }); }
     let fv = G.camera.fov;
@@ -480,12 +483,12 @@ export function createWalkin(ctx) {
     root.classList.remove('is-on');
     const here = () => S.mode === 'place' && S.place === pid;
     later(300, () => { if (!here()) return; play([{ to: above(pid, p.x, p.y, p.yaw), dur: 1000, ease: 'inOut', live: true }]); fovTo(st.fov0, 1000, 0); });
-    later(1320, () => { st.down = null; restoreTrees(); ui(); if (here()) play([{ to: () => heroPose(pid), dur: 1400, ease: 'inOut', live: true }]); else { st.fovA = null; G.camera.fov = st.fov0; G.camera.updateProjectionMatrix(); } });
+    later(1320, () => { st.down = null; st.also = []; restoreTrees(); ui(); if (here()) play([{ to: () => heroPose(pid), dur: 1400, ease: 'inOut', live: true }]); else { st.fovA = null; G.camera.fov = st.fov0; G.camera.updateProjectionMatrix(); } });
     later(2750, () => { ctl(); st.mode = 'off'; });
   }
   function hardExit() {   // 走的时候直接切了页面：不飞，界面和镜头参数立刻放回去，镜头交给新页面
     st.seq++; undevelop(); bar.innerHTML = ''; say(''); root.classList.remove('is-on');
-    st.mode = 'off'; st.down = null; st.fovA = null; st.tw = null; st.auto = null; st.keys = {};
+    st.mode = 'off'; st.down = null; st.also = []; st.fovA = null; st.tw = null; st.auto = null; st.keys = {};
     G.camera.fov = st.fov0; G.camera.updateProjectionMatrix();
     restoreTrees(); ui(); ctl();
   }
@@ -625,8 +628,8 @@ export function createWalkin(ctx) {
       for (const h of G.heroObj.values()) h.pivot.scale.y = sy;
       for (const m of plain()) m.scale.y = sy;
       for (const [o, h] of lifted) o.scale.y = 1 / h.pivot.scale.y;
-      for (const [pid, g] of skins) g.visible = squash > 0.97 && st.down === pid;
-      for (const [pid, g] of grounds) g.visible = squash > 0.97 && st.down === pid;
+      for (const [pid, g] of skins) g.visible = squash > 0.97 && (st.down === pid || st.also.includes(pid));
+      for (const [pid, g] of grounds) g.visible = squash > 0.97 && (st.down === pid || st.also.includes(pid));
       for (const f of G.forest) if (f.twigs) f.twigs.visible = squash > 0.5;
     }
     if (squash > 0.5 && curSeason() !== twigSeason) syncTwigs();
@@ -670,7 +673,7 @@ export function createWalkin(ctx) {
   function season() { const s = st.mode === 'photo' && shotsOf()[st.i]; return s && s.date ? seasonOfDay(s.date) : null; }
   function layout(x) { if (!LAYS.includes(x)) return lay; lay = x; root.className = root.className.replace(/lay-\w/, 'lay-' + x); if (st.mode === 'photo' && st.i >= 0) { const s = shotsOf()[st.i]; fit(s); st.fov = camFov(s); } return lay; }
 
-  return { tick, tap, enter, enterWalk, rail, railing: () => st.mode === 'rail', hop, exit, closePhoto, screenOf, season, layout, neighbors, on: () => st.mode !== 'off', down: (pid) => st.down === pid,
+  return { tick, tap, enter, enterWalk, rail, railing: () => st.mode === 'rail', hop, exit, closePhoto, screenOf, season, layout, neighbors, on: () => st.mode !== 'off', down: (pid) => st.down === pid || st.also.includes(pid),
     keys: (k) => Object.assign(st.keys, k), teleport: (x, y, yaw, pitch = 0) => { if (st.mode === 'walk') { st.p = { ...st.p, x, y, yaw, pitch, e: EYE + floorAt(x, y) }; st.auto = null; st.treeAt = null; } },
     state: () => ({ at: { x: st.p.x, y: st.p.y, e: st.p.e, yaw: st.p.yaw }, on: st.mode !== 'off', mode: st.mode, i: st.i, pid: st.pid, dev: root.classList.contains('is-dev'), n: shotsOf(st.pid || S.place).length,
       marks: (st.marks.get(st.mode === 'off' ? S.place : st.pid) || []).length, lay, chip: chip.classList.contains('is-show'),

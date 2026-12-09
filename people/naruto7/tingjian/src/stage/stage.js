@@ -25,6 +25,7 @@ import { createSand } from './sand.js';
 import { createShot, frameOf } from './photo.js';
 import { buildShutter, SHUTTER_R } from './shutter.js';
 import { createWalkin } from './walkin.js';
+import { skinSky } from './facade.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
@@ -878,6 +879,7 @@ const WALK_GROUND = new THREE.Color(WALK_LIGHT.ground);
 function stepLight(now, T = toks(), { force = false, bg = true } = {}) {
   const L = T.light;
   walkK += ((wk && wk.down(S.place) && !T.dark ? 1 : 0) - walkK) * (reduced ? 1 : 0.07);
+  skinSky(walkK);   // 走进去的玻璃映天空，跟着走进去的程度
   const az = (L.az * Math.PI) / 180, el = (L.el * Math.PI) / 180;
   G.sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(2400);
   if (G.sun.position.distanceToSquared(sunLast) > 4) { sunLast.copy(G.sun.position); shadowDirty = true; }
