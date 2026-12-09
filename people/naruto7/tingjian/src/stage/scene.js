@@ -1279,9 +1279,9 @@ function zhulouPortico(q, mat) {
   }
   // 门廊的顶：一块压在天花下的板，把檐下压暗，门廊才有进深（照片 08：里面有筒灯与格顶，这里只做体块）
   put(bx(W, 0.3, D, 0, TOP - 0.15, D / 2), cWall, 'portico');
-  // 匾额：朱底金字（照片上认得的字：「为人民服务」），挂在门楣上方、柱身之间
+  // 匾额：朱底金字「为人民服务」，挂在门廊最外面：柱子前面、顶边贴着檐口下沿（照片 13；组长 12-09：原来挂在后墙上，被柱子和天花挡在里面）
   const plaque = plate('为人民服务', 7.2, 2.3, { bg: '#B7353B', color: '#E9CF8C', flat: false, size: 0.6 });
-  plaque.position.set(0, FL + 7.9, 0.5);
+  plaque.position.set(0, TOP + 0.85 - 1.15, D + 0.1);
   g.add(plaque);
   plaque.userData.part = 'portico-plaque'; plaque.userData.text = '为人民服务';
   // 门廊顶：暗色檐槽里挂一排金色斗栱，上面一道出挑的檐口
