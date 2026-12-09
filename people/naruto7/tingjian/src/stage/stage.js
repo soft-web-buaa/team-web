@@ -24,6 +24,8 @@ import { buildLathe } from './lathe.js';
 import { createSand } from './sand.js';
 import { createShot, frameOf } from './photo.js';
 import { buildShutter, SHUTTER_R } from './shutter.js';
+import { createWalkin } from './walkin.js';
+import { skinSky } from './facade.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let G = null;                 // scene.js 返回的句柄
@@ -49,6 +51,7 @@ const S = {
 let current = null;           // { e, pcm, fs, dur, seconds, env, tex }
 let cut = null;               // 正在刻：{ cutter, n, fs }
 let motorOn = false, seekT = 0, armLift = 14, spin = 0, grab = null, down = null;
+let wk = null;               // 走进照片（walkin.js）；walk 是「那一晚」的路线
 
 // ====================================================================================
 // 机位：一个机位 = { t 看哪一点, d 距离, polar 俯仰, az 方位 }。过场是一串机位，距离按对数插值
@@ -868,13 +871,19 @@ function envFor(hex, rig) {
   }
   return e;
 }
+// 走进去的白天光照（12-08 对 720yun 平台帧）：太阳、半球光、环境贴图、曝光的倍数，天的亮度（曝光加了，天按 skyI 收回来一点）和天的上下两色；ground 是半球光的地面色（俯看是藏青漆面盘，走进去脚下是浅色石板，楼底、门洞顶要有地面反上来的光）；walkK 从 0 渐变到 1（走进去且不是夜里）
+const WALK_LIGHT = { sun: 1.6, hemi: 0.6, env: 0.5, exp: 1.45, skyI: 0.8, ground: '#9C958E', sky: ['#76B0F7', '#C8DFFC'] };
+let walkK = 0;
+const WALK_GROUND = new THREE.Color(WALK_LIGHT.ground);
 /** 套一组钟点的光。T 默认是此刻的；换片时 stage 一帧套两次（旧、新），force 让环境贴图当场切、bg 为假时不重画背景。 */
 function stepLight(now, T = toks(), { force = false, bg = true } = {}) {
   const L = T.light;
+  walkK += ((wk && wk.down(S.place) && !T.dark ? 1 : 0) - walkK) * (reduced ? 1 : 0.07);
+  skinSky(walkK);   // 走进去的玻璃映天空，跟着走进去的程度
   const az = (L.az * Math.PI) / 180, el = (L.el * Math.PI) / 180;
   G.sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(2400);
   if (G.sun.position.distanceToSquared(sunLast) > 4) { sunLast.copy(G.sun.position); shadowDirty = true; }
-  G.sun.intensity = L.i;
+  G.sun.intensity = L.i * (1 + (WALK_LIGHT.sun - 1) * walkK);
   G.sun.color.setRGB(L.col[0] / 255, L.col[1] / 255, L.col[2] / 255, THREE.SRGBColorSpace);
   G.sun.color.lerp(MOON, L.night * 0.4);   // 夜里这盏就是月亮：token 的紫只管纸和背景，打在楼顶上的光偏冷蓝
   const u = G.platterMat.uniforms;
@@ -887,14 +896,16 @@ function stepLight(now, T = toks(), { force = false, bg = true } = {}) {
   // 月下的天光其实是冷蓝的，暖的只有窗和路灯——入夜时把半球光的天色往冷蓝拉，地面反光也跟着冷，冷暖才分得开
   const mk = L.night * 0.55;
   G.hemi.color.setRGB(rig.sky[0], rig.sky[1], rig.sky[2]).lerp(MOON, mk);
-  G.hemi.groundColor.setRGB(rig.ground[0], rig.ground[1], rig.ground[2]).lerp(MOON_GROUND, mk);
-  G.hemi.intensity = L.hemi;
+  G.hemi.groundColor.setRGB(rig.ground[0], rig.ground[1], rig.ground[2]).lerp(MOON_GROUND, mk).lerp(WALK_GROUND, walkK);
+  G.hemi.intensity = L.hemi * (1 + (WALK_LIGHT.hemi - 1) * walkK);
   // 环境贴图（金属件、楼面上的软箱反射）：光色变了才重烘，最多 0.7 秒一次（PMREM 一次几十毫秒）
   if (hexCol !== envHex && (force || now - envT > 700)) {
     envHex = hexCol; envT = now;
     G.scene.environment = envFor(hexCol, rig);
   }
-  G.scene.environmentIntensity = 1 - 0.93 * L.night;
+  G.scene.environmentIntensity = (1 - 0.93 * L.night) * (1 + (WALK_LIGHT.env - 1) * walkK);
+  G.renderer.toneMappingExposure = 1.05 * (1 + (WALK_LIGHT.exp - 1) * walkK);
+  G.scene.backgroundIntensity = 1 + (WALK_LIGHT.skyI - 1) * walkK;
   G.U.uNight.value = L.night;
   G.U.uLit.value = L.lit;
   for (const n of G.nightMats) n.mat.emissiveIntensity = L.night * n.k;
@@ -923,16 +934,17 @@ function stepLight(now, T = toks(), { force = false, bg = true } = {}) {
   G.lip.material.color.set('#D9DDE1').multiplyScalar(1 - 0.6 * L.night);
   G.lip.material.roughness = 0.18 + 0.3 * L.night;
   if (G.lampPool) G.lampPool.material.uniforms.uK.value = 0.65 + 0.75 * L.night;   // 那盏灯：白天淡淡一小片，入夜才显出光来
-  const key = `${T.bg0.map(Math.round)}|${T.bg1.map(Math.round)}`;
+  const sky = walkK > 0.5, key = `${sky ? 'sky|' : ''}${T.bg0.map(Math.round)}|${T.bg1.map(Math.round)}`;
   if (bg && key !== bgKey) {
     bgKey = key;
-    G.paintBackdrop(tmpC.setRGB(T.bg0[0] / 255, T.bg0[1] / 255, T.bg0[2] / 255, THREE.SRGBColorSpace).clone(), new THREE.Color().setRGB(T.bg1[0] / 255, T.bg1[1] / 255, T.bg1[2] / 255, THREE.SRGBColorSpace));
+    if (sky) G.paintSky(...WALK_LIGHT.sky);
+    else G.paintBackdrop(tmpC.setRGB(T.bg0[0] / 255, T.bg0[1] / 255, T.bg0[2] / 255, THREE.SRGBColorSpace).clone(), new THREE.Color().setRGB(T.bg1[0] / 255, T.bg1[1] / 255, T.bg1[2] / 255, THREE.SRGBColorSpace));
   }
   const grain = G.composer.passes.at(-1).uniforms;
-  grain.uVig.value += ((S.mode === 'place' ? 0.62 : T.dark ? 0.7 : 0.82) - grain.uVig.value) * 0.06;
+  grain.uVig.value += ((S.mode === 'place' ? 0.62 + 0.26 * walkK : T.dark ? 0.7 : 0.82) - grain.uVig.value) * 0.06;
   // 选择性聚焦：地点模式下，除了被提起的楼，整幅画面褪向这个钟点的天色（上下两色的中间）
   grain.uTint.value.set((T.bg0[0] * 0.55 + T.bg1[0] * 0.45) / 255, (T.bg0[1] * 0.55 + T.bg1[1] * 0.45) / 255, (T.bg0[2] * 0.55 + T.bg1[2] * 0.45) / 255);
-  grain.uTintK.value += ((S.mode === 'place' ? (T.dark ? 0.42 : 0.5) : 0) - grain.uTintK.value) * (reduced ? 1 : 0.07);
+  grain.uTintK.value += ((S.mode === 'place' ? (T.dark ? 0.42 : 0.5 * (1 - walkK)) : 0) - grain.uTintK.value) * (reduced ? 1 : 0.07);
   grain.uGrain.value = T.dark ? 0.03 : 0.02;
 }
 // —— 四季：校园的景跟着正在放的那张录下的月份走；没有就照今天 ——
@@ -1096,6 +1108,7 @@ function wirePointer() {
     if (!down) return;
     const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
     if (moved < 5 && ev.timeStamp - down.t < 500 && !shot) {
+      if (wk && wk.tap(ev)) { down = null; return; }   // 点中了地点里的取景框
       if (G.field.ok && !reduced) { toNdc(ev); const p = new THREE.Vector3(); if (ray.ray.intersectPlane(groundPlane, p) && Math.hypot(p.x, p.z) < LABEL_R) fieldTap(p.x, p.z); }
       const h = pick(ev);
       if (h && h.place) cb.place(h.place);
@@ -1224,7 +1237,7 @@ function goTier(t) {
   quality.samples = []; quality.last = 0; quality.after = performance.now() + 1500;
 }
 function watchFrames(now) {
-  if (quality.pinned || now < quality.after || shot || sw || quality.samples.length >= 45) { quality.last = now; return; }
+  if (quality.pinned || now < quality.after || shot || sw || (wk && wk.railing()) || quality.samples.length >= 45) { quality.last = now; return; }
   if (quality.last) quality.samples.push(now - quality.last);
   quality.last = now;
   if (quality.samples.length < 45) return;
@@ -1369,13 +1382,13 @@ function frame(now) {
   // 地点楼：提起来、垫上纸台座；离开时落回原位
   G.heroObj.forEach((h, pid) => {
     const on = S.mode === 'place' && S.place === pid;
-    const goal = on ? LIFT(h) : 0;
+    const goal = on && !(wk && wk.down(pid)) ? LIFT(h) : 0;   // 走进照片：楼落回地面
     h.lift += (goal - h.lift) * (reduced ? 1 : 1 - Math.exp(-dt / (on ? 0.32 : 0.22)));
     if (Math.abs(goal - h.lift) < 0.05) h.lift = goal;
     h.pivot.position.y = h.lift;
     h.spin += (Math.round(h.spin / TAU) * TAU - h.spin) * (reduced ? 1 : 0.08);   // 不再自转；旧的转角收回到正
     h.pivot.rotation.y = h.spin;
-    for (const mt of h.mats) if (mt.userData.detail) mt.userData.detail.value = Math.min(1, h.lift / LIFT(h));
+    for (const mt of h.mats) if (mt.userData.detail) mt.userData.detail.value = wk && wk.down(pid) ? 1 : Math.min(1, h.lift / LIFT(h));
     h.pedestal.visible = h.lift > 0.6;
     h.pedestal.scale.setScalar(Math.min(1, h.lift / Math.max(1, goal || LIFT(h))));
   });
@@ -1404,6 +1417,7 @@ function frame(now) {
   if (Math.abs(nightK - nightGoal) < 0.002) nightK = nightGoal;
   G.fx.step(dt, { camera: G.camera, height: canvas.clientHeight, pixelRatio: G.renderer.getPixelRatio(), reduced });
   stepShot(now);
+  if (wk) wk.tick(dt, now);
   stepSplat(dt);
   controls.update();
   const camD = G.camera.position.distanceTo(controls.target);
@@ -1509,7 +1523,7 @@ function frame(now) {
   if (spinning) idleAt = 0; else if (!idleAt) idleAt = now;
   const held = current && (spinning || now - idleAt < 4000);
   const at = !held ? null : current.e.at ? current.e.at : current.e.date ? `${current.e.date}T12:00:00` : null;
-  applySeason(SEASON_Q || (at && seasonOf(at)) || seasonOf(new Date()) || '秋');
+  applySeason(SEASON_Q || (wk && wk.season()) || (at && seasonOf(at)) || seasonOf(new Date()) || '秋');   // 走进照片：按照片拍的那一天
   if (snowFirst) { G.snowU.value = snowTo; snowFirst = false; }
   G.snowU.value += (snowTo - G.snowU.value) * (1 - Math.exp(-dt / 1.4));
   {
@@ -1522,7 +1536,7 @@ function frame(now) {
   v3.copy(controls.target).project(G.camera);
   const focus = (v3.y + 1) / 2, dist = camD;
   const inPlace = S.mode === 'place';
-  const blurGoal = inPlace ? 3.4 : dist < 2000 ? 2.4 : 0.5;
+  const blurGoal = wk && wk.down(S.place) ? 0 : inPlace ? 3.4 : dist < 2000 ? 2.4 : 0.5;
   tilt += (blurGoal - tilt) * (reduced ? 1 : 0.08);
   // 地点模式下焦平面挪到画面外：整幅都虚（被提起的楼在下面另画一遍，是清楚的）
   focusR += ((inPlace ? -1.3 : focus) - focusR) * (reduced ? 1 : 0.08);
@@ -1697,7 +1711,8 @@ export async function init(canvasNode, labelsNode, campus) {
   document.addEventListener('visibilitychange', () => { visible = !document.hidden; lastNow = 0; });
   requestAnimationFrame(frame);
   if (pendingReveal) { const p = pendingReveal; pendingReveal = null; reveal(p); }
-  window.__stage = { shutter: () => shutterScreen(), risen: () => Math.min(...[...G.zoneObj.values()].map((o) => o.bgroup.scale.y)), campusR: () => { let m = 0; const f = (r) => { for (let i = 0; i < r.length; i += 2) m = Math.max(m, Math.hypot(r[i], r[i + 1]) / 10); }; plateCampus.campus.forEach(f); plateCampus.zones.forEach((z) => z.tiles.forEach((t) => t.r.forEach(f))); return Math.round(m); }, get mode() { return S.mode; }, get sand() { return G && G.sand ? G.sand.state() : null; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
+  wk = createWalkin({ G, S, canvas, play, heroPose, controls, limits, EX, LIFT, markResize: () => { resizeNow = true; }, gold: COL.scope, curSeason: () => seasonCur, dirty: () => { shadowDirty = true; } });
+  window.__stage = { walkin: wk, fov: () => G.camera.fov, shutter: () => shutterScreen(), risen: () => Math.min(...[...G.zoneObj.values()].map((o) => o.bgroup.scale.y)), campusR: () => { let m = 0; const f = (r) => { for (let i = 0; i < r.length; i += 2) m = Math.max(m, Math.hypot(r[i], r[i + 1]) / 10); }; plateCampus.campus.forEach(f); plateCampus.zones.forEach((z) => z.tiles.forEach((t) => t.r.forEach(f))); return Math.round(m); }, get mode() { return S.mode; }, get sand() { return G && G.sand ? G.sand.state() : null; }, get place() { return S.place; }, get frames() { return frames; }, get flying() { return !!shot; }, get lite() { return lite; }, get tier() { return tierNow(); }, get quality() { return quality.median; }, get warmed() { return warmed; },
     shows, get season() { return seasonCur; }, get pos() { return position(); }, get playing() { return playing(); }, get clip() { return current && current.e.id; },
     heroLift: (pid) => G.heroObj.get(pid)?.lift ?? null, crowd: (pid) => (S.data ? S.data.values.get(pid) ?? 0 : null), get dataForm() { return S.data ? S.data.form : null; }, get revealed() { return revealed; },
     pinScreen: (pid) => { const o = G.pinObj.get(pid); const v = o.group.position.clone().setY(o.group.position.y + o.head.position.y - 2).project(G.camera); const r = canvas.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },

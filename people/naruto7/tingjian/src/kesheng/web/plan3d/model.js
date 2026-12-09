@@ -66,6 +66,28 @@ export function ringArea(pts) {
 }
 
 /** 最小面积外接矩形（逐边试方向）：{ cx, cy, ang（长轴，弧度）, L, W }。球场摆球门、篮架用。 */
+// 分段的楼（新主楼每座是 11 层的方塔接 6 层的矮楼）：b.seg = [[s0, s1, 高], …]，s 是米，沿四边形的长边量，起点是长边那一对里头一条边的头
+//（南北向的几座是北头，东西向的 D 座是西头）。a(s)、b(s) 是长边和对边上 s 处的点（s 可以出楼头）；seg 首尾对齐到 0 和长边全长
+export function segFrame(P, seg = []) {
+  const d = (u, v) => Math.hypot(v[0] - u[0], v[1] - u[1]);
+  const k = d(P[0], P[1]) + d(P[2], P[3]) >= d(P[1], P[2]) + d(P[3], P[0]) ? 0 : 1;
+  const A0 = P[k], A1 = P[k + 1], B0 = P[(k + 3) % 4], B1 = P[k + 2], L = d(A0, A1);
+  const at = (u, v, s) => [u[0] + ((v[0] - u[0]) * s) / L, u[1] + ((v[1] - u[1]) * s) / L];
+  // seg 一段可以多两项 [s0, s1, 高, ins, zt]：这段朝 b 边凹进去 ins 米、凹到 zt 米高（D 座中庭）；c(s, d) 是 b 边上 s 处往 a 边推 d 米的点
+  const a = (s) => at(A0, A1, s), b = (s) => at(B0, B1, s);
+  const c = (s, d) => { const p = b(s), q = a(s), D = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + ((q[0] - p[0]) * d) / D, p[1] + ((q[1] - p[1]) * d) / D]; };
+  return { L, a, b, c, seg: seg.map(([s0, s1, ...rest], j) => [j ? s0 : 0, j === seg.length - 1 ? L : s1, ...rest]) };
+}
+// 楼顶连廊的断面（米）：3 米宽，底板 z0–z1，两边 0.3 米厚的石栏板再高出 rail。br 一项是 [s0, s1, side, z0?, z1?]：s 沿 segFrame 的长边量，出了楼头
+// 就是跨过两座楼之间的缝；side 0 贴长边那一面，1 贴对面；z0、z1 不给就用 BRIDGE 的（第 7 层顶起，720yun「新主楼」帧上量的 33–37 米），
+// D 座东段那道组长说在第 9 层（往下离矮楼屋面、往上离塔顶都隔两层）。返回底板和两道栏板三块：{ q 四角, z0, z1 }
+export const BRIDGE = { w: 3.0, z0: 33.6, z1: 35.6, rail: 1.2, t: 0.3 };
+export function bridgeBands(F, [s0, s1, side, z0 = BRIDGE.z0, z1 = BRIDGE.z1]) {
+  const dep = Math.hypot(F.b(0)[0] - F.a(0)[0], F.b(0)[1] - F.a(0)[1]), { w, t, rail } = BRIDGE;
+  const at = (s, d) => { const a = F.a(s), q = F.b(s), f = side ? 1 - d / dep : d / dep; return [a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f]; };
+  const band = (d0, d1) => (side ? [at(s0, d1), at(s1, d1), at(s1, d0), at(s0, d0)] : [at(s0, d0), at(s1, d0), at(s1, d1), at(s0, d1)]);
+  return [{ q: band(0, w), z0, z1 }, { q: band(0, t), z0: z1, z1: z1 + rail }, { q: band(w - t, w), z0: z1, z1: z1 + rail }];
+}
 export function obbOf(pts) {
   let best = null;
   for (let i = 0; i < pts.length; i++) {

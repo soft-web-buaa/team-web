@@ -18,7 +18,7 @@ import { buildLandmarks, paintStreets } from './landmarks.js';
 import { TEX, loadCampusTex } from './campusTex.js';
 import { FIELD } from './soundfield.js';
 import { INDEX } from './changer.js';
-import { FUNC_CARD, ERA, ROOF_PAPER, POOL_STONE, STYLE, tintOf, facadeOf, offsetRing, ringArea, obbOf, SCENERY } from '../kesheng/web/plan3d/model.js';
+import { FUNC_CARD, ERA, ROOF_PAPER, POOL_STONE, STYLE, tintOf, facadeOf, offsetRing, ringArea, obbOf, segFrame, bridgeBands, SCENERY } from '../kesheng/web/plan3d/model.js';
 
 export const EX = 1.6;                       // 竖向放大（楼高是作者估算，放大只为看得清体量）
 export const BASE_TOP = 6, TILE_TOP = 10;    // 校园底座、区块地块的顶面高度（米）
@@ -143,6 +143,13 @@ function paintBackdrop(c0, c1) {
   gr.addColorStop(1, `#${c1.getHexString()}`);
   g.fillStyle = gr;
   g.fillRect(0, 0, 256, 256);
+  bgTex.needsUpdate = true;
+}
+// 走进去的白天：背景换成一张竖向渐变的天（上深下浅；顶上的色取自 720yun「二层平台5」的晴天，下面往白里化六成）
+function paintSky(top, bottom) {
+  const g = bgCanvas.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, top); gr.addColorStop(1, bottom);
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   bgTex.needsUpdate = true;
 }
 function buildBackdrop() {
@@ -1272,9 +1279,9 @@ function zhulouPortico(q, mat) {
   }
   // 门廊的顶：一块压在天花下的板，把檐下压暗，门廊才有进深（照片 08：里面有筒灯与格顶，这里只做体块）
   put(bx(W, 0.3, D, 0, TOP - 0.15, D / 2), cWall, 'portico');
-  // 匾额：朱底金字（照片上认得的字：「为人民服务」），挂在门楣上方、柱身之间
+  // 匾额：朱底金字「为人民服务」，挂在门廊最外面：柱子前面、顶边贴着檐口下沿（照片 13；组长 12-09：原来挂在后墙上，被柱子和天花挡在里面）
   const plaque = plate('为人民服务', 7.2, 2.3, { bg: '#B7353B', color: '#E9CF8C', flat: false, size: 0.6 });
-  plaque.position.set(0, FL + 7.9, 0.5);
+  plaque.position.set(0, TOP + 0.85 - 1.15, D + 0.1);
   g.add(plaque);
   plaque.userData.part = 'portico-plaque'; plaque.userData.text = '为人民服务';
   // 门廊顶：暗色檐槽里挂一排金色斗栱，上面一道出挑的檐口
@@ -1350,6 +1357,7 @@ function zhulouFront(b, mat) {
     g.add(pl);
     if (q.x === east) {
       const po = zhulouPortico(q, mat);
+      po.userData.walkTrue = true;   // 走进去（walkin.js）时按真实高度：门廊是照着照片的真实米数做的，楼竖向缩回 1 / EX 时它不跟着缩
       po.position.set(q.x + 0.12, 0, -(q.ay + q.by) / 2);
       po.rotation.y = Math.PI / 2;
       g.add(po);
@@ -1717,9 +1725,10 @@ function grandstand(pts, H, wall, roof, seed) {
 }
 // 新主楼北面的大台阶（组长 12-02：照片上 G 座和 A 座之间一道蓝踏面的宽台阶，从地面一口气上到二层平台，不做就出戏）。
 // 从会议中心北沿往北伸 L 米、宽 W 米，中线对着 G、A 两座之间的空当（x = 381 米）；踏面蓝，踢面和两侧挡墙是浅石色。
-// 会议中心四角按 西北、西南、东南、东北 排，北沿是第一个角到第四个角
+// 会议中心轮廓从西北角起、经西南、东南绕到东北角，北沿是第一个点到最后一个点（12-09 轮廓加了通 D 座的连廊，不止四个角了；
+// 原来取第四个点，台阶斜着跑到了连廊西边，组长看到「连廊下面西侧支出来蓝色的物块」，北面反倒没了台阶）
 function grandStair(cc) {
-  const ps = ringM(cc.r[0]), p0 = ps[0], p3 = ps[3], H = cc.h * EX, N = 18, L = 30, W = 52, CX = 381.2;
+  const ps = ringM(cc.r[0]), p0 = ps[0], p3 = ps[ps.length - 1], H = cc.h * EX, N = 21, L = 30, W = 52, CX = 381.2;   // N：720yun「大台阶4」数得出 16–21 道蓝踏面
   const dl = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]), u = [(p3[0] - p0[0]) / dl, (p3[1] - p0[1]) / dl], n = [-u[1], u[0]];
   const s0 = (CX - p0[0]) / u[0], c = [p0[0] + u[0] * s0, p0[1] + u[1] * s0];
   const at = (a, d) => [c[0] + u[0] * a + n[0] * d, c[1] + u[1] * a + n[1] * d];
@@ -1745,6 +1754,10 @@ function standField(b, ctr, R, trackMat, pitchMat) {
   };
   return [band(W / 2 + 0.5, W / 2 + 10.5, 0.1, trackMat), band(W / 2 + 10.5, W / 2 + 46, 0.06, pitchMat)];   // 八条道约 10 米宽
 }
+// 楼顶连廊（新主楼：矮楼上空把两座塔连起来的那道细梁，720yun 平台帧和「新主楼楼顶A」）：断面和每道的高见 model.js 的 bridgeBands
+function bridgeParts(F, br, wall, roof, seed) {
+  return bridgeBands(F, br).map(({ q, z0, z1 }, i) => dress(slab(q, z0 * EX, z1 * EX), wall, i ? wall : roof, NONE_FAC(seed)));
+}
 function cardBuilding(b, zi, { detail = false } = {}) {
   const out = [];
   const pts = ringM(b.r[0]), holes = b.r.slice(1).map(ringM);
@@ -1756,6 +1769,21 @@ function cardBuilding(b, zi, { detail = false } = {}) {
   const wall = paperOf(pool ? (P ? P.stone : POOL_STONE) : era ? era.wall : ch ? ch.wall : P ? P.wall : FUNC_CARD[b.f ?? 0], key);
   // 新主楼会议中心的顶面就是二层平台（大台阶上去的那片铺地），不是屋面
   const roof = paperOf(b.n === '新主楼会议中心' ? '#DAD4C6' : P ? P.roof : roofHex(key, b.rf === 'hipped'), key + '屋');
+  // b.seg：分段的楼（见 model.js 的 segFrame），每段当一栋楼画（名字、颜色不变），再加 b.br 的楼顶连廊
+  if (b.seg) {
+    const F = segFrame(pts, b.seg), dm = (q) => q.flatMap(([x, y]) => [Math.round(x * 10), Math.round(y * 10)]);
+    for (const [s0, s1, h, ins, zt] of F.seg) {
+      // 凹进去的那段（ins、zt）画两块：后半截满高；凹口上悬着的顶上那截从 zt 起（和 H 座一样用 zb）
+      const parts = ins ? [[[F.a(s0), F.a(s1), F.c(s1, ins), F.c(s0, ins)], 0], [[F.c(s0, ins), F.c(s1, ins), F.b(s1), F.b(s0)], zt]] : [[[F.a(s0), F.a(s1), F.b(s1), F.b(s0)], 0]];
+      for (const [q, zb] of parts) {
+        const c = q.reduce((t, [x, y]) => [t[0] + x / 4, t[1] + y / 4], [0, 0]);
+        out.push(...cardBuilding({ ...b, seg: null, br: null, r: [dm(q)], h, zb: zb || b.zb, L: Math.round((h * (b.L || 11)) / b.h), o: [c[0] * 10, c[1] * 10, b.o[2], (s1 - s0) * 10, b.o[4]] }, zi, { detail }));
+      }
+    }
+    const seed = Math.min(0.999, Math.max(0, tintOf(key + '窗').dw * 16 + 0.5));
+    for (const br of b.br || []) out.push(...bridgeParts(F, br, wall, roof, seed));
+    return out;
+  }
   const fc = facadeOf(b, H);
   if (ch) { fc.style = ch.style; fc.bay = ch.bay; }
   // 地点楼：名字以「馆」结尾的不全是体育馆（图书馆、博物馆、音乐厅都有窗）。特写时按公开照片给一种立面：
@@ -1766,8 +1794,9 @@ function cardBuilding(b, zi, { detail = false } = {}) {
   }
   const seed = Math.min(0.999, Math.max(0, tintOf(key + '窗').dw * 16 + 0.5));
   if (b.n === '运动场看台') return grandstand(pts, H, wall, roof, seed);
+  // b.zb：悬空的楼（新主楼 H 座，A、G 两座之间顶上两层的连桥）从 zb 米起拉高，底下是空的
   const thin = b.o[4] < 90;                         // 宽不到 9 米的小房子：不倒角、不起女儿墙
-  out.push(dress(slab(pts, 0, H, { bevel: thin ? 0 : 0.35, holes }), wall, roof, [fc.floor, fc.bay, (pool ? STYLE.none : fc.style) + (b.f === 1 || b.f === 4 ? 0.25 : 0), seed]));   // +0.25：住人的楼（学生公寓、家属住宅），夜里灯偏暖；着色器取整 style 用 floor(z+0.5)，不受影响
+  out.push(dress(slab(pts, (b.zb || 0) * EX, H, { bevel: thin ? 0 : 0.35, holes }), wall, roof, [fc.floor, fc.bay, (pool ? STYLE.none : fc.style) + (b.f === 1 || b.f === 4 ? 0.25 : 0), seed]));   // +0.25：住人的楼（学生公寓、家属住宅），夜里灯偏暖；着色器取整 style 用 floor(z+0.5)，不受影响
   if (pool) return out;
   // 檐口：普通楼挑 0.45 米的一道纸边；五十年代那批挑 1.5 米，暗红的出檐下面一道黄
   const eOut = era ? (b.era === 'eave' ? 1.5 : 1.0) : 0.45, eH = era ? 1.5 : 0.7;
@@ -1778,11 +1807,11 @@ function cardBuilding(b, zi, { detail = false } = {}) {
     rim(eOut, 1.0, H - eH, H, eCol);
     if (era) rim(eOut * 0.55, 0.6, H - eH - 0.7, H - eH, paperOf(era.under, key + '椽'));
   }
-  if (detail && !holes.length) out.push(...detailParts(b, pts, H, wall, roof, fc, seed, thin));
+  if (detail && !holes.length && !b.zb) out.push(...detailParts(b, pts, H, wall, roof, fc, seed, thin));
   if (ch) out.push(...ch.parts(faceFrame(b), H, seed, wall, roof, b));
   if (b.rf === 'hipped') {
     out.push(dress(hipRoof(b.o, H), roof, roof, NONE_FAC(seed)));
-  } else if (!thin && !holes.length) {
+  } else if (!thin && !holes.length && b.n !== '新主楼会议中心') {   // 会议中心顶上是能走的平台：栏杆在人眼高度另做（facade.js 的 rail）
     // 女儿墙：沿屋面一圈 1.1 米高、0.5 米厚的纸条
     const inner = offsetRing(pts, -0.5);
     const pTop = H + KIT.parapet.h * (EX / 1.6);
@@ -2699,6 +2728,6 @@ export async function build(canvas, campusData, { tier: tn = 'mid', pause = asyn
   return {
     THREE, scene, camera, renderer, composer, renderPass, gtao, bloom, tiltH, tiltV, sun, hemi, pmrem, labelMat, labelTop, platterMat, grooveTex, waveTex, inscTex, inscCanvas,
     zoneObj, pinObj, heroObj, pickables, ripples, nightMats, forest, seasonal, snowU, U, rim, lip, dial, hand, lampPool, arm, contact, needleTip, ARM, STUDIO, PLINTH,
-    armTo, setPlate, plateFade: (k) => { hourPlate.material.opacity = k; }, get hourPlate() { return hourPlate; }, studioEnv, paintBackdrop, get powerLed() { return powerLed; }, get shadowDisc() { return shadowDisc; }, campus,
+    armTo, setPlate, plateFade: (k) => { hourPlate.material.opacity = k; }, get hourPlate() { return hourPlate; }, studioEnv, paintBackdrop, paintSky, get powerLed() { return powerLed; }, get shadowDisc() { return shadowDisc; }, campus,
   };
 }
